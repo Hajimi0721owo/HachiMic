@@ -1,0 +1,11 @@
+*.cmd text eol=crlf
+*.py text eol=lf
+*.js text eol=lf
+presets/基米-miao.wav binary
+presets/基米-miao.txt -text
+examples/references/平稳讲解.wav binary
+examples/references/平稳讲解.txt -text
+examples/references/晚安收尾.wav binary
+examples/references/晚安收尾.txt -text
+examples/references/反转吐槽.wav binary
+examples/references/反转吐槽.txt -text

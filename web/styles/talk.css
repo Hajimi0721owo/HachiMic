@@ -1,0 +1,194 @@
+.chat #question, .room-head, .chat-tools, .chat-controls, #recording, .answer-name, #speech-status, .instructions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.chat #question { align-items: start; padding-left: 6px; }
+#message { height: clamp(96px, 12vh, 136px); transition: height .2s; }
+.chat #question.expanded #message { height: clamp(180px, 34dvh, 420px); }
+#question #expand { margin: -4px -8px 0 0; color: var(--mute); }
+#question #expand .icon { width: 18px; }
+.chat .choose { background: var(--soft); padding-inline: 7px 11px; }
+.chat .choose:hover { background: #eaebf7; }
+.chat .control-row { flex-wrap: wrap; }
+.chat .hint a { margin-left: 5px; }
+#connect, #send { font-size: 15px; border-radius: 14px; height: 46px; }
+#send { min-width: 105px; }
+#receipt { color: var(--mute); font-size: 13px; }
+#mic { color: var(--ink); }
+#mic.recording { color: #c93b48; background: #fff0f2; }
+#recording { padding: 6px; min-height: 88px; font-variant-numeric: tabular-nums; }
+#recording meter { min-width: 60px; }
+.chat.started { margin-top: clamp(18px, 4vh, 46px); max-width: 870px; }
+.chat.started h1 { margin: 34px 0 24px; }
+.room-head { border-bottom: 1px solid var(--edge); padding: 0 0 12px; font-size: 14px; margin-bottom: 20px; }
+#agent-state { margin-right: auto; display: flex; gap: 8px; align-items: center; font-weight: 550; }
+#agent-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #f3b34c; }
+#agent-state.paired::before { background: #15b889; }
+.share { padding: clamp(20px, 3.3vw, 32px); margin-bottom: 20px; border-radius: 20px; background: #f7f7fd; }
+.share p { margin-top: 8px; color: var(--slate); font-size: 14px; line-height: 1.8; }
+.share .agent-examples { font-size: 13px; text-wrap: pretty; }
+.agent-examples span { white-space: nowrap; }
+.share > p:last-child { font-size: 13px; color: #636681; }
+.instructions { justify-content: space-between; }
+.share details { margin: 14px 0 6px; }
+.share summary { cursor: pointer; font-size: 14px; color: var(--deep); font-weight: 500; padding: 6px 0; }
+.pairing code, .share code { display: block; padding: 15px; background: var(--paper); border-radius: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+#messages {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  height: 100%;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  overflow-anchor: none;
+  padding: 14px 10px 9px 2px;
+  gap: 16px;
+}
+.bubble { max-width: 94%; align-self: flex-start; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 17px; line-height: 1.82; }
+.bubble.mine { background: #f0efff; padding: 10px 16px; border-radius: 17px 17px 4px 17px; align-self: flex-end; font-size: 16px; }
+.bubble .answer-name { font-size: 15px; margin-bottom: 7px; }
+.answer-name .avatar { width: 32px; height: 32px; }
+.answer-name .monogram .icon { width: 20px; }
+#speech-status { color: var(--deep); font-size: 14px; }
+#interrupt { min-height: 40px; padding: 0 14px; border-radius: 12px; background: var(--accent-bg); }
+#interrupt:hover { background: #e4e1ff; }
+#stage { display: inline-flex; gap: 8px; align-items: center; }
+.chat.started .composer { padding-block: 15px; }
+.chat.started #message { height: 80px; font-size: 17px; }
+.pairing code { background: var(--soft); font-size: 13px; margin: 12px 0 18px; }
+.pairing button { width: 100%; }
+.chat.started .control-row { margin-top: 10px; }
+@media (max-width: 740px) {
+  #question #expand { margin: -8px -8px 0 0; }
+  .chat #question { padding-left: 2px; gap: 4px; }
+  #message { font-size: 17px; }
+  .chat .hint { flex-wrap: wrap; gap: 4px; }
+  .chat .control-row { display: flex; gap: 6px; }
+  .chat-tools { gap: 3px; flex: 1; min-width: 0; }
+  .chat-controls { margin-left: auto; }
+  .chat .choose { padding-inline: 5px; font-size: 13px; }
+  #mic { font-size: 13px; padding-inline: 8px; gap: 4px; }
+  #connect, #send { font-size: 14px; gap: 5px; padding-inline: 14px; height: 44px; min-width: 84px; }
+  .instructions { flex-direction: column; align-items: flex-start; gap: 18px; }
+  .instructions button { width: 100%; }
+  .room-head { gap: 4px; font-size: 13px; }
+  .room-head button { font-size: 13px; padding-inline: 6px; }
+  #agent-state { gap: 6px; }
+  #messages { gap: 16px; padding: 10px 3px 10px 0; }
+  .bubble, .bubble.mine { font-size: 15px; }
+  .bubble .answer-name { font-size: 14px; gap: 7px; }
+}
+@media (max-width: 480px) {
+  #mic { width: 44px; padding-inline: 0; }
+  #mic span, #connect svg { display: none; }
+  #connect, #send { padding-inline: 10px; }
+  .room-head button svg { display: none; }
+  .share { padding: 16px; }
+  .share h2 { font-size: 17px; }
+  .pairing code, .share code { font-size: 13px; }
+  #receipt:not(:empty) { max-width: 6em; text-align: right; }
+  #recording { min-height: 60px; }
+}
+@media (max-width: 380px) {
+  #connect, #send { min-width: 70px; padding-inline: 7px; }
+  .chat-tools { gap: 0; }
+  .chat .choose { gap: 3px; }
+  .chat .choose:has(.preset) span { font-size: 12px; }
+}
+
+/* Once the first question is delivered, keep only the transcript scrollable. */
+body:has(.chat.thread) {
+  display: flex;
+  flex-direction: column;
+  height: var(--viewport, 100dvh);
+  overflow: hidden;
+}
+#masthead { flex: none; }
+#page:has(.thread) {
+  min-height: 0;
+  flex: 1;
+  padding-bottom: max(env(safe-area-inset-bottom), clamp(14px, 3.4dvh, 40px));
+}
+.chat.thread {
+  display: grid;
+  height: 100%;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  margin-top: 0;
+}
+.thread .room-head { padding: 7px 0; margin-bottom: 0; }
+.thread .hint { display: none; }
+.chat.thread:has(.preview-option) { grid-template-rows: auto minmax(0, 1fr) auto auto auto; }
+.thread .preview-option { margin-top: 0; }
+.thread .preview-option small { display: none; }
+#timeline { position: relative; min-height: 0; }
+#messages:focus-visible { outline-width: 1px; outline-offset: -1px; }
+#messages .bubble { flex-shrink: 0; }
+#messages .speaking { color: var(--accent); }
+#messages .speaking:hover { background-color: var(--accent-bg); }
+#messages .speaking .icon { animation: breathe .7s alternate infinite; }
+body:has(.thread) #toast { bottom: auto; top: max(16px, env(safe-area-inset-top)); }
+#messages .answer-name { margin-bottom: 0; }
+#latest {
+  min-height: 38px;
+  padding: 0 15px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 4px 18px #31315513;
+}
+#latest:hover { color: var(--deep); }
+#latest:not([hidden]) + #thinking { display: none; }
+#dock {
+  min-height: 48px;
+  padding-block: 3px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+}
+#thinking { font-size: 13px; color: var(--mute); }
+#thinking:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-right: 8px;
+  animation: breathe 1s alternate infinite;
+}
+@keyframes breathe { to { opacity: .28; } }
+#interrupt { min-height: 42px; }
+.thread .composer { padding: 12px 16px 13px; border-radius: 20px; }
+.thread #question { padding-left: 4px; }
+.chat.thread #message { line-height: 1.65; height: clamp(40px, 7dvh, 78px); font-size: 16px; }
+.thread #question.expanded #message { height: min(26dvh, 240px); }
+.thread .control-row { margin-top: 4px; }
+.thread #recording { min-height: clamp(40px, 7dvh, 78px); padding-block: 0; }
+.thread #receipt:empty { display: none; }
+@media (max-width: 780px) {
+  body:has(.thread) .top nav { display: none; }
+  body:has(.thread) .top { padding-block: 5px; }
+  #page:has(.thread) { padding-bottom: max(env(safe-area-inset-bottom), 10px); }
+  .thread .room-head { padding: 4px 0; }
+  .thread .composer { padding: 10px; border-radius: 18px; }
+  .thread .bubble { max-width: 97%; }
+  #stage, #thinking { font-size: 12px; }
+  #interrupt { font-size: 13px; min-height: 44px; gap: 5px; padding: 0 10px; }
+  #dock { min-height: 46px; padding-block: 1px; }
+  .thread #recording { min-height: 44px; }
+  #dock:has(#latest:not([hidden])) #stage { display: none; }
+  #latest { font-size: 12px; min-height: 40px; padding-inline: 9px; gap: 4px; }
+}
+@media (max-height: 520px) {
+  body:has(.thread) #masthead { display: none; }
+  .thread .room-head { padding: 0; }
+  #page:has(.thread) { padding-block: 0 6px; }
+  .thread .composer { padding: 6px 10px; }
+  .thread .control-row { margin-top: 0; }
+  .thread #question { min-height: 34px; }
+  .chat.thread #message { height: 34px; }
+  .thread #question.expanded #message { height: min(21dvh, 100px); }
+}

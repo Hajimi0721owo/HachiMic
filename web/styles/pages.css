@@ -1,0 +1,114 @@
+.shelf.collection { max-width: 1160px; }
+.library { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 26px; }
+.library:has(.library-card:only-child) { display: block; max-width: 440px; margin-inline: auto; }
+.collection .library { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.library-card { border-radius: 22px; padding: 10px 10px 0; border: 1px solid var(--edge); box-shadow: var(--shade); }
+.sample-image { position: relative; display: block; width: 100%; aspect-ratio: 1.86; border-radius: 15px; overflow: hidden; }
+.sample-image .avatar { width: 100%; height: 100%; border-radius: 0; transition: transform .38s; }
+.sample-image:hover .avatar { transform: scale(1.035); }
+.sample-image .audition-icon {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  width: 43px;
+  height: 43px;
+  color: white;
+  border-color: #fffd;
+  background: #24233333;
+}
+.sample-image:hover .audition-icon, .sample-image[data-state] .audition-icon {
+  background: white;
+  color: var(--deep);
+}
+.sample-image .monogram { background: linear-gradient(118deg, #ececfe, #d2e9fa); }
+.library-card:nth-child(3n) .monogram { background: linear-gradient(118deg, #fff4e5, #f5dfef); color: #9f567c; }
+.library-card:nth-child(3n+1) .monogram { background: linear-gradient(118deg, #f1fbf6, #cfebea); color: #458787; }
+.sample-image .monogram svg { width: 26%; height: 44%; stroke-width: 1.25; }
+.sample-image .monogram.preset {
+  color: #7769d9;
+  background: linear-gradient(120deg, #f2efff, #e5e6ff 55%, #e0efff);
+}
+.sample-image .monogram.preset .icon {
+  width: auto;
+  height: 56%;
+  stroke-width: 0;
+  aspect-ratio: 1;
+  padding: 4.5%;
+  border-radius: 50%;
+  background: #ffffffa8;
+}
+.library-actions, .voice-name { display: flex; align-items: center; gap: 8px; }
+.library-actions { padding: 12px 6px 12px 11px; }
+.library-actions h2 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.voice-name h2:only-child { white-space: normal; overflow-wrap: anywhere; }
+.voice-name, .create-card h2 { flex: 1; min-width: 0; }
+.voice-name span { flex-shrink: 0; padding: 2px 7px; font-size: 12px; color: var(--slate); background: var(--soft); border-radius: 6px; }
+.library-actions .quiet { color: var(--deep); }
+.library-actions .delete { color: var(--mute); }
+.library-actions .delete:hover { color: #c83546; }
+.shelf .hint { margin-top: 28px; }
+.enroll { width: min(530px, calc(100% - 28px)); }
+.enroll .switch { width: 100%; margin-bottom: 21px; }
+.enroll .switch button { flex: 1; height: 39px; }
+.enroll #read p, .enroll #file p { font-size: 14px; }
+.enroll #file p + p { margin-top: 10px; color: var(--mute); }
+.enroll blockquote { font-size: 18px; line-height: 1.8; color: var(--ink); background: #f6f6fe; padding: 18px; border-radius: 12px; margin: 12px 0; }
+.consent { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; margin: 21px 0 7px; cursor: pointer; }
+input[type=checkbox] { appearance: auto; accent-color: var(--accent); width: 17px; height: 17px; margin-top: 2px; flex-shrink: 0; }
+.wide { width: 100%; margin-top: 22px; min-height: 47px; }
+#meter-row { display: flex; align-items: center; gap: 9px; margin-top: 16px; font-variant-numeric: tabular-nums; }
+.red-dot { width: 8px; height: 8px; border-radius: 50%; background: #e24954; }
+meter { flex: 1; max-width: 100%; border: none; }
+#voice-error { color: #af351e; font-size: 14px; }
+#voice-error:not(:empty) { margin-top: 16px; }
+#review label { display: block; color: var(--ink); font-weight: 500; }
+#review label:not(:first-child) { margin-top: 16px; }
+#review textarea, #review input, #review audio { display: block; margin: 6px 0; width: 100%; }
+#review textarea, #review input { font-size: 16px; font-weight: 400; padding: 10px 12px; resize: vertical; border: 1px solid var(--line); border-radius: 10px; }
+.proof { margin: 18px 0 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding: 14px; background: #f6f6fe; font-size: 14px; border-radius: 12px; }
+
+#add-source .switch button { min-height: 44px; }
+.enroll #review audio { height: 44px; }
+.enroll #review .proof button { flex: none; }
+.enroll .muted { line-height: 1.7; }
+@media (max-width: 1040px) {
+  .collection .library { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .library { gap: 14px; }
+  .library-actions { padding: 8px 0 8px 6px; gap: 2px; }
+  .library-actions h2 { font-size: 16px; }
+}
+@media (max-width: 635px) {
+  .library, .collection .library { grid-template-columns: 1fr; max-width: 430px; margin-inline: auto; }
+  .sample-image { aspect-ratio: 2; }
+  .enroll .switch button { padding-inline: 7px; }
+  .enroll blockquote { font-size: 16px; padding: 14px; }
+}
+#page:has(.help) { max-width: 910px; }
+.help { padding: 0 clamp(20px, 4vw, 52px); }
+.help section { padding: 30px 0; max-width: 790px; margin-inline: auto; }
+.help section + section { border-top: 1px solid var(--edge); }
+.help p { line-height: 1.9; color: var(--slate); margin-top: 10px; }
+.help a { color: var(--deep); text-decoration: underline; text-underline-offset: 4px; }
+.component, .command { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.command { margin-top: 12px; padding: 4px 10px 4px 16px; background: var(--soft); border-radius: 9px; }
+.command code { overflow-wrap: anywhere; font: 13px/1.5 Menlo, monospace; }
+.component { margin: 10px 0; padding: 13px 0; border-bottom: 1px solid var(--edge); }
+.component p { margin-top: 5px; font-size: 14px; }
+.component span { color: #3f7151; font-size: 14px; white-space: nowrap; }
+
+.help { border-radius: 22px; border-color: var(--edge); }
+.help section { scroll-margin-top: 20px; }
+.command button { width: 44px; }
+.component:last-of-type { border-bottom: 0; }
+.component span { font-size: 13px; font-weight: 500; color: #24805f; }
+.component span.missing { color: var(--mute); }
+@media (max-width: 700px) {
+  .help { padding-inline: 16px; }
+  .help section { padding-block: 20px; }
+  .help h2 { font-size: 17px; overflow-wrap: anywhere; }
+  .help p { font-size: 14px; }
+  .component { gap: 8px; overflow-wrap: anywhere; }
+  .command { padding: 4px 5px 4px 10px; gap: 5px; }
+}

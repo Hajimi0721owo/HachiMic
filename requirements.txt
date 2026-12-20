@@ -1,0 +1,9 @@
+# Apple Silicon, Python 3.12. Models are not Python dependencies.
+mlx-audio==0.6.12
+mlx==0.32.4
+mlx-metal==0.32.4
+numpy==2.5.5
+scipy==1.18.1
+transformers==5.27.1
+sherpa-onnx==2.0.2
+sounddevice==0.5.6

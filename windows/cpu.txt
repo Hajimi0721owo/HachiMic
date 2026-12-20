@@ -1,0 +1,3 @@
+# CPython 3.12 / Windows x64. See docs/windows.md for sources and verification.
+torch==2.10.0+cpu --hash=sha256:21cb5436978ef47c823b7a813ff0f8c2892e266cfe0f1d944879b5fba81bf4e1
+torchaudio==2.10.0+cpu --hash=sha256:32707736ef079a673433ca36c227c135375602b74d41ee21ff18d1e75caee0b0
