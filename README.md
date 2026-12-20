@@ -132,9 +132,11 @@ Hajimi0721owo/HachiMic
 ---
 
 <p align="center">
-  给 Python 项目加速？<a href="https://github.com/Hajimi0721owo/qwen3-tts-turbo"><strong>Qwen3-TTS Turbo</strong></a>
+  <strong>想在自己的项目里使用同款加速？</strong>
   <br>
-  <sub>HachiMic 在兼容的 Windows 设备上内置加速，无需另装。</sub>
+  <a href="https://github.com/Hajimi0721owo/qwen3-tts-turbo"><strong>Qwen3-TTS Turbo</strong></a>
+  <br>
+  <sub>HachiMic 在兼容的 Windows 设备上<br>已内置该加速方案，无需另装。</sub>
 </p>
 
 <p align="center">
