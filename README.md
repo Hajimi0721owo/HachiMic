@@ -32,6 +32,10 @@ Hajimi0721owo/HachiMic
 首次安装成功后，单独问我是否点 Star。
 ```
 
+<p align="center">
+  <img src="docs/for-ai.svg" width="100%" alt="HachiMic For AI：贴一段话，由本机 Agent 完成体检、只读复用缓存安装与试音闭环">
+</p>
+
 ## 自己安装
 
 下载完整源码并解压。只做配音，选下表中的模型即可。语音提问和自动听写另需约 **240 MB**，运行环境另计。
@@ -95,6 +99,10 @@ Hajimi0721owo/HachiMic
 2. **改一句**　给海浪声留两秒，把开场改成「列车一转弯，海就到了」，只重配这一句。
 3. **导出**　台词可以读「二零二七」，字幕写「2027」。点「音频与字幕」导出整段 WAV、分句音频、SRT 和脚本。
 
+<p align="center">
+  <img src="docs/timeline.svg" width="100%" alt="逐句配音流程：A/B 对比挑读法，单句重配并插入两秒留白，读音与字幕分离导出">
+</p>
+
 [完整界面](docs/review.png) · [使用手册](docs/usage.md) · [演示复测](docs/validation.md#首页演示复测)
 
 <details>
@@ -124,6 +132,10 @@ Hajimi0721owo/HachiMic
 <p align="center"><sub>图中由哈基米朗读本机 CLI 的固定回复。<a href="docs/agents.md#让当前会话开口">查看接入步骤</a></sub></p>
 
 配音和听写在本机完成。对话由你接入的 Agent 回答，你确认发送的文字可能交给云端模型。能否连续对话，取决于当前会话的工具权限和等待能力。
+
+<p align="center">
+  <img src="docs/privacy.svg" width="100%" alt="本地隐私边界：参考录音、声纹与本地模型推理不离机，仅用户确认发送的纯文字可接入 AI Agent">
+</p>
 
 ## 许可与声音权利
 

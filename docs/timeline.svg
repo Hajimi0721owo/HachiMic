@@ -1,0 +1,480 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="384" viewBox="0 0 1140 384" role="img" aria-labelledby="tl-title tl-desc">
+  <title id="tl-title">HachiMic 逐句配音：A/B 挑读法、只重配第一句、读音与字幕分离导出</title>
+  <desc id="tl-desc">展示 HachiMic 的逐句配音工作流：先对比 Take A 与 Take B 挑选自然读法；接着仅重配第一句并插入 2 秒海浪留白，第二句锁定保持原样；第二句朗读「二零二七」而字幕保留「2027」；最后一键导出整段 WAV、分句音频、SRT 字幕与脚本。</desc>
+  <defs>
+    <linearGradient id="tl-bg" x2="1" y2=".3">
+      <stop class="bg1" stop-color="#f8f8ff"/>
+      <stop class="bg2" offset=".55" stop-color="#f3f5fe"/>
+      <stop class="bg3" offset="1" stop-color="#f0faf8"/>
+    </linearGradient>
+    <linearGradient id="clip-glow" x2="1" y2="0">
+      <stop class="cg1" stop-color="#6c63ff"/>
+      <stop class="cg2" offset="1" stop-color="#0ea5a4"/>
+    </linearGradient>
+    <linearGradient id="scan-p" x2="1" y2="0">
+      <stop stop-color="#7c6dff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#7c6dff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#7c6dff" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="tl-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle class="grid-dot" cx="2" cy="2" r="1.1" fill="#9ea8c4" fill-opacity=".32"/>
+    </pattern>
+    <pattern id="gap-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line class="gap-line" x1="0" y1="0" x2="0" y2="10" stroke="#0ea5a4" stroke-opacity=".22" stroke-width="2.5"/>
+    </pattern>
+    <clipPath id="tl-outer"><rect width="1140" height="384" rx="20"/></clipPath>
+    <clipPath id="retake-reveal"><rect class="retake-mask" x="0" y="0" width="318" height="72"/></clipPath>
+    <clipPath id="c1-clip"><rect width="318" height="182" rx="14"/></clipPath>
+  </defs>
+
+  <style>
+    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif; }
+    .mono { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .outer-b { fill: none; stroke: #d8ddf0; stroke-width: 1.5; }
+    .hdr-t { fill: #171c2b; font-size: 22px; font-weight: 800; }
+    .hdr-s { fill: #626b82; font-size: 15px; font-weight: 500; }
+
+    .pill-1 { fill: #ede9fe; stroke: #8b5cf6; stroke-opacity: .45; stroke-width: 1.2; }
+    .pill-1-tx { fill: #5b21b6; font-size: 14.5px; font-weight: 700; }
+    .pill-2 { fill: #e0f2fe; stroke: #0284c7; stroke-opacity: .45; stroke-width: 1.2; }
+    .pill-2-tx { fill: #075985; font-size: 14.5px; font-weight: 700; }
+    .pill-3 { fill: #d1fae5; stroke: #059669; stroke-opacity: .48; stroke-width: 1.2; }
+    .pill-3-tx { fill: #065f46; font-size: 14.5px; font-weight: 700; }
+
+    .stage { fill: #ffffff; stroke: #dce1f2; stroke-width: 1.25; }
+    .clip-card { fill: #fafbff; stroke: #d7dcf0; stroke-width: 1.4; }
+    .clip-active { fill: #f5f4ff; stroke: #6c63ff; stroke-width: 1.8; }
+    .clip-lock { fill: #fbfcff; stroke: #cbd4ea; stroke-width: 1.4; }
+    .badge-num { fill: #6c63ff; }
+    .badge-num-tx { fill: #ffffff; font-size: 12px; font-weight: 800; }
+    .clip-title { fill: #1c2233; font-size: 15px; font-weight: 700; }
+    .clip-sub { fill: #646e87; font-size: 13px; font-weight: 500; }
+
+    .take-row { fill: #ffffff; stroke: #e2e6f3; stroke-width: 1.2; }
+    .take-sel { fill: #f2f0ff; stroke: #6c63ff; stroke-width: 1.6; }
+    .take-lbl { fill: #5b647a; font-size: 13px; font-weight: 700; }
+    .take-lbl-sel { fill: #5146e5; font-size: 13px; font-weight: 800; }
+
+    .wb-muted { fill: #b4bdd4; }
+    .wb-purple { fill: #6c63ff; }
+    .wb-locked { fill: #6c7ba8; }
+
+    .gap-box { fill: #ecfdf8; stroke: #14b8a6; stroke-width: 1.5; stroke-dasharray: 5 4; }
+    .gap-tx { fill: #0f766e; font-size: 13.5px; font-weight: 800; }
+    .gap-sub { fill: #0d9488; font-size: 12px; font-weight: 600; }
+
+    .lock-pill { fill: #eef1fa; stroke: #c9d2e8; stroke-width: 1; }
+    .lock-tx { fill: #4a5572; font-size: 12.5px; font-weight: 700; }
+    .sub-bar { fill: #f0f9ff; stroke: #bae6fd; stroke-width: 1.2; }
+    .sub-bar-lit { fill: #ecfdf5; stroke: #34d399; stroke-width: 1.6; }
+    .hl-read { fill: #6c63ff; font-weight: 800; }
+    .hl-sub { fill: #059669; font-weight: 800; }
+    .link-badge { fill: #059669; }
+    .link-badge-tx { fill: #ffffff; font-size: 12px; font-weight: 700; }
+
+    .foot-card { fill: #f7f8fd; stroke: #dde2f1; stroke-width: 1.2; }
+    .exp-chip { fill: #ffffff; stroke: #d4daf0; stroke-width: 1.25; }
+    .exp-chip-on { fill: #ecfdf5; stroke: #10b981; stroke-width: 1.6; }
+    .exp-tx { fill: #334155; font-size: 13.5px; font-weight: 700; }
+    .exp-tx-on { fill: #065f46; font-size: 13.5px; font-weight: 700; }
+    .done-tx { fill: #059669; font-size: 14px; font-weight: 700; }
+
+    @media (prefers-color-scheme: dark) {
+      .bg1 { stop-color: #101424; }
+      .bg2 { stop-color: #12182b; }
+      .bg3 { stop-color: #0e1e24; }
+      .outer-b { stroke: #27314c; }
+      .hdr-t { fill: #edf1ff; }
+      .hdr-s { fill: #96a2c2; }
+      .pill-1 { fill: #2b1d52; stroke: #a78bfa; }
+      .pill-1-tx { fill: #ddd6fe; }
+      .pill-2 { fill: #0d2c42; stroke: #38bdf8; }
+      .pill-2-tx { fill: #7dd3fc; }
+      .pill-3 { fill: #06372a; stroke: #34d399; }
+      .pill-3-tx { fill: #6ee7b7; }
+      .stage { fill: #141a2c; stroke: #28334e; }
+      .grid-dot { fill: #4a5a7e; fill-opacity: .35; }
+      .clip-card { fill: #182036; stroke: #2d3a59; }
+      .clip-active { fill: #1d1f3d; stroke: #8b82ff; }
+      .clip-lock { fill: #171f33; stroke: #2c3854; }
+      .badge-num { fill: #7c73ff; }
+      .clip-title { fill: #e9eeff; }
+      .clip-sub { fill: #9ba8c7; }
+      .take-row { fill: #141b2e; stroke: #2a3652; }
+      .take-sel { fill: #23214a; stroke: #8b82ff; }
+      .take-lbl { fill: #94a3bf; }
+      .take-lbl-sel { fill: #c4bfff; }
+      .wb-muted { fill: #4a597a; }
+      .wb-purple { fill: #968eff; }
+      .wb-locked { fill: #6b7fa8; }
+      .gap-box { fill: #0b2b2b; stroke: #2dd4bf; }
+      .gap-line { stroke: #2dd4bf; stroke-opacity: .2; }
+      .gap-tx { fill: #5eead4; }
+      .gap-sub { fill: #99f6e4; }
+      .lock-pill { fill: #1e2840; stroke: #364566; }
+      .lock-tx { fill: #c2cde8; }
+      .sub-bar { fill: #122336; stroke: #234766; }
+      .sub-bar-lit { fill: #082f28; stroke: #34d399; }
+      .hl-read { fill: #a8a2ff; }
+      .hl-sub { fill: #5eead4; }
+      .link-badge { fill: #10b981; }
+      .link-badge-tx { fill: #032219; }
+      .foot-card { fill: #121828; stroke: #25304a; }
+      .exp-chip { fill: #192136; stroke: #2e3b59; }
+      .exp-chip-on { fill: #083229; stroke: #34d399; }
+      .exp-tx { fill: #cbd5e1; }
+      .exp-tx-on { fill: #6ee7b7; }
+      .done-tx { fill: #5eead4; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .p1 { animation: showP1 11s ease-in-out infinite; }
+      .p2 { animation: showP2 11s ease-in-out infinite; }
+      .p3 { animation: showP3 11s ease-in-out infinite; }
+      .p23 { animation: showP23 11s ease-in-out infinite; }
+      .take-b-hl { animation: takeSelect 11s ease-out infinite; }
+      .retake-scan { animation: retakeScan 11s ease-in-out infinite; }
+      .retake-mask { transform-origin: 0px 0px; animation: retakeGrow 11s ease-out infinite; }
+      .gap-reveal { animation: gapPop 11s ease-out infinite; }
+      .c1-border-pulse { animation: borderGlow 11s ease-in-out infinite; }
+      .sub-lit { animation: showP3 11s ease-in-out infinite; }
+      .ec1 { animation: chip1 11s ease-out infinite; }
+      .ec2 { animation: chip2 11s ease-out infinite; }
+      .ec3 { animation: chip3 11s ease-out infinite; }
+      .ec4 { animation: chip4 11s ease-out infinite; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .p1, .p2, .retake-scan { opacity: 0; }
+      .p3, .p23, .gap-reveal, .sub-lit, .ec1, .ec2, .ec3, .ec4 { opacity: 1; }
+    }
+
+    @keyframes showP1 {
+      0%, 28% { opacity: 1; }
+      33%, 96% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+    @keyframes showP2 {
+      0%, 29% { opacity: 0; }
+      34%, 63% { opacity: 1; }
+      68%, 100% { opacity: 0; }
+    }
+    @keyframes showP3 {
+      0%, 64% { opacity: 0; }
+      69%, 95% { opacity: 1; }
+      99%, 100% { opacity: 0; }
+    }
+    @keyframes showP23 {
+      0%, 29% { opacity: 0; }
+      34%, 95% { opacity: 1; }
+      99%, 100% { opacity: 0; }
+    }
+    @keyframes takeSelect {
+      0%, 10% { opacity: .45; }
+      16%, 30% { opacity: 1; }
+      34%, 100% { opacity: 0; }
+    }
+    @keyframes retakeScan {
+      0%, 34% { transform: translateX(-70px); opacity: 0; }
+      38% { opacity: 1; }
+      56% { transform: translateX(340px); opacity: 1; }
+      60%, 100% { transform: translateX(340px); opacity: 0; }
+    }
+    @keyframes retakeGrow {
+      0%, 35% { transform: scaleX(0); }
+      56%, 96% { transform: scaleX(1); }
+      100% { transform: scaleX(0); }
+    }
+    @keyframes gapPop {
+      0%, 42% { opacity: 0; transform: scaleX(.6); }
+      50%, 95% { opacity: 1; transform: scaleX(1); }
+      99%, 100% { opacity: 0; transform: scaleX(.6); }
+    }
+    @keyframes borderGlow {
+      0%, 32% { opacity: 0; }
+      37%, 63% { opacity: 1; }
+      68%, 100% { opacity: 0; }
+    }
+    @keyframes chip1 { 0%, 67% { opacity: 0; } 71%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+    @keyframes chip2 { 0%, 71% { opacity: 0; } 75%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+    @keyframes chip3 { 0%, 75% { opacity: 0; } 79%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+    @keyframes chip4 { 0%, 79% { opacity: 0; } 83%, 95% { opacity: 1; } 99%, 100% { opacity: 0; } }
+  </style>
+
+  <g clip-path="url(#tl-outer)">
+    <rect width="1140" height="384" fill="url(#tl-bg)"/>
+    <rect width="1140" height="384" rx="20" class="outer-b"/>
+
+    <!-- Top Header -->
+    <g class="sans">
+      <text x="30" y="42" class="hdr-t">逐句配音 · 单句重配与读音分离</text>
+      <text x="358" y="41" class="hdr-s">· 改一句不必全篇重录</text>
+
+      <g class="p1" transform="translate(866, 17)">
+        <rect width="244" height="34" rx="17" class="pill-1"/>
+        <text x="122" y="22" text-anchor="middle" class="pill-1-tx">① A / B 对比挑自然读法</text>
+      </g>
+      <g class="p2" transform="translate(804, 17)">
+        <rect width="306" height="34" rx="17" class="pill-2"/>
+        <text x="153" y="22" text-anchor="middle" class="pill-2-tx">② 只重配第一句 · 第二句锁定不动</text>
+      </g>
+      <g class="p3" transform="translate(814, 17)">
+        <rect width="296" height="34" rx="17" class="pill-3"/>
+        <text x="148" y="22" text-anchor="middle" class="pill-3-tx">③ 读音 ≠ 字幕 · 一键导出整包</text>
+      </g>
+    </g>
+
+    <!-- Main Timeline Stage -->
+    <g transform="translate(28, 68)">
+      <rect width="1084" height="222" rx="16" class="stage"/>
+      <rect x="2" y="2" width="1080" height="218" rx="14" fill="url(#tl-dots)"/>
+
+      <!-- CLIP 1: Phase 1 (A/B compare, full 464px) -->
+      <g class="p1 sans" transform="translate(18, 20)">
+        <rect width="466" height="182" rx="14" class="clip-card"/>
+        <rect x="16" y="16" width="28" height="22" rx="11" class="badge-num"/>
+        <text x="30" y="31" text-anchor="middle" class="mono badge-num-tx">01</text>
+        <text x="54" y="32" class="clip-title">海风吹过站台，开往海边的列车就要出发了。</text>
+
+        <!-- Take A -->
+        <g transform="translate(16, 54)">
+          <rect width="434" height="48" rx="10" class="take-row"/>
+          <text x="14" y="29" class="mono take-lbl">Take A</text>
+          <g transform="translate(0, 6)">
+            <rect class="wb-muted" x="96.0" y="15.0" width="5.0" height="6.0" rx="2.5"/>
+          <rect class="wb-muted" x="107.8" y="14.2" width="5.0" height="7.5" rx="2.5"/>
+          <rect class="wb-muted" x="119.6" y="14.5" width="5.0" height="7.0" rx="2.5"/>
+          <rect class="wb-muted" x="131.4" y="12.7" width="5.0" height="10.6" rx="2.5"/>
+          <rect class="wb-muted" x="143.2" y="12.9" width="5.0" height="10.2" rx="2.5"/>
+          <rect class="wb-muted" x="155.0" y="11.8" width="5.0" height="12.4" rx="2.5"/>
+          <rect class="wb-muted" x="166.8" y="10.9" width="5.0" height="14.2" rx="2.5"/>
+          <rect class="wb-muted" x="178.6" y="11.1" width="5.0" height="13.8" rx="2.5"/>
+          <rect class="wb-muted" x="190.4" y="8.3" width="5.0" height="19.5" rx="2.5"/>
+          <rect class="wb-muted" x="202.2" y="11.9" width="5.0" height="12.1" rx="2.5"/>
+          <rect class="wb-muted" x="214.0" y="7.3" width="5.0" height="21.4" rx="2.5"/>
+          <rect class="wb-muted" x="225.8" y="10.6" width="5.0" height="14.8" rx="2.5"/>
+          <rect class="wb-muted" x="237.6" y="8.9" width="5.0" height="18.2" rx="2.5"/>
+          <rect class="wb-muted" x="249.4" y="10.1" width="5.0" height="15.7" rx="2.5"/>
+          <rect class="wb-muted" x="261.2" y="10.8" width="5.0" height="14.4" rx="2.5"/>
+          <rect class="wb-muted" x="273.0" y="10.2" width="5.0" height="15.5" rx="2.5"/>
+          <rect class="wb-muted" x="284.8" y="12.0" width="5.0" height="11.9" rx="2.5"/>
+          <rect class="wb-muted" x="296.6" y="9.9" width="5.0" height="16.2" rx="2.5"/>
+          <rect class="wb-muted" x="308.4" y="12.7" width="5.0" height="10.6" rx="2.5"/>
+          <rect class="wb-muted" x="320.2" y="10.7" width="5.0" height="14.5" rx="2.5"/>
+          <rect class="wb-muted" x="332.0" y="12.7" width="5.0" height="10.6" rx="2.5"/>
+          <rect class="wb-muted" x="343.8" y="13.3" width="5.0" height="9.3" rx="2.5"/>
+          <rect class="wb-muted" x="355.6" y="14.5" width="5.0" height="7.1" rx="2.5"/>
+          <rect class="wb-muted" x="367.4" y="15.0" width="5.0" height="6.0" rx="2.5"/>
+          </g>
+          <text x="420" y="29" text-anchor="end" class="mono clip-sub">2.8 s</text>
+        </g>
+
+        <!-- Take B (selected) -->
+        <g transform="translate(16, 114)">
+          <rect width="434" height="52" rx="10" class="take-sel take-b-hl"/>
+          <text x="14" y="31" class="mono take-lbl-sel">✓ Take B</text>
+          <g transform="translate(0, 8)">
+            <rect class="wb-purple" x="96.0" y="15.0" width="5.0" height="6.0" rx="2.5"/>
+          <rect class="wb-purple" x="107.8" y="14.6" width="5.0" height="6.7" rx="2.5"/>
+          <rect class="wb-purple" x="119.6" y="12.1" width="5.0" height="11.8" rx="2.5"/>
+          <rect class="wb-purple" x="131.4" y="12.6" width="5.0" height="10.8" rx="2.5"/>
+          <rect class="wb-purple" x="143.2" y="9.5" width="5.0" height="17.0" rx="2.5"/>
+          <rect class="wb-purple" x="155.0" y="9.8" width="5.0" height="16.4" rx="2.5"/>
+          <rect class="wb-purple" x="166.8" y="9.4" width="5.0" height="17.2" rx="2.5"/>
+          <rect class="wb-purple" x="178.6" y="8.5" width="5.0" height="19.0" rx="2.5"/>
+          <rect class="wb-purple" x="190.4" y="10.5" width="5.0" height="15.0" rx="2.5"/>
+          <rect class="wb-purple" x="202.2" y="8.3" width="5.0" height="19.3" rx="2.5"/>
+          <rect class="wb-purple" x="214.0" y="10.7" width="5.0" height="14.5" rx="2.5"/>
+          <rect class="wb-purple" x="225.8" y="7.4" width="5.0" height="21.2" rx="2.5"/>
+          <rect class="wb-purple" x="237.6" y="8.7" width="5.0" height="18.5" rx="2.5"/>
+          <rect class="wb-purple" x="249.4" y="7.0" width="5.0" height="22.1" rx="2.5"/>
+          <rect class="wb-purple" x="261.2" y="6.7" width="5.0" height="22.6" rx="2.5"/>
+          <rect class="wb-purple" x="273.0" y="9.0" width="5.0" height="18.0" rx="2.5"/>
+          <rect class="wb-purple" x="284.8" y="7.2" width="5.0" height="21.6" rx="2.5"/>
+          <rect class="wb-purple" x="296.6" y="11.8" width="5.0" height="12.4" rx="2.5"/>
+          <rect class="wb-purple" x="308.4" y="9.8" width="5.0" height="16.3" rx="2.5"/>
+          <rect class="wb-purple" x="320.2" y="12.2" width="5.0" height="11.6" rx="2.5"/>
+          <rect class="wb-purple" x="332.0" y="12.0" width="5.0" height="11.9" rx="2.5"/>
+          <rect class="wb-purple" x="343.8" y="13.1" width="5.0" height="9.9" rx="2.5"/>
+          <rect class="wb-purple" x="355.6" y="14.1" width="5.0" height="7.7" rx="2.5"/>
+          <rect class="wb-purple" x="367.4" y="15.0" width="5.0" height="6.0" rx="2.5"/>
+          </g>
+          <text x="420" y="31" text-anchor="end" class="mono take-lbl-sel">2.9 s</text>
+        </g>
+      </g>
+
+      <!-- CLIP 1: Phase 2 & 3 (Retaken shorter line + 2.0s pause gap) -->
+      <g class="p23 sans" transform="translate(18, 20)">
+        <g clip-path="url(#c1-clip)">
+          <rect width="318" height="182" rx="14" class="clip-card"/>
+          <rect width="318" height="182" rx="14" class="clip-active c1-border-pulse"/>
+          <rect x="16" y="16" width="28" height="22" rx="11" class="badge-num"/>
+          <text x="30" y="31" text-anchor="middle" class="mono badge-num-tx">01</text>
+          <text x="54" y="32" class="clip-title">列车一转弯，海就到了。</text>
+          <text x="16" y="58" class="clip-sub">单句重配 · 仅重算这一段</text>
+
+          <g transform="translate(0, 72)" clip-path="url(#retake-reveal)">
+            <rect class="wb-purple" x="18.0" y="30.6" width="5.6" height="6.7" rx="2.8"/>
+          <rect class="wb-purple" x="29.2" y="26.7" width="5.6" height="14.6" rx="2.8"/>
+          <rect class="wb-purple" x="40.4" y="26.3" width="5.6" height="15.4" rx="2.8"/>
+          <rect class="wb-purple" x="51.6" y="23.9" width="5.6" height="20.2" rx="2.8"/>
+          <rect class="wb-purple" x="62.8" y="23.3" width="5.6" height="21.4" rx="2.8"/>
+          <rect class="wb-purple" x="74.0" y="23.4" width="5.6" height="21.3" rx="2.8"/>
+          <rect class="wb-purple" x="85.2" y="20.7" width="5.6" height="26.6" rx="2.8"/>
+          <rect class="wb-purple" x="96.4" y="23.3" width="5.6" height="21.4" rx="2.8"/>
+          <rect class="wb-purple" x="107.6" y="16.8" width="5.6" height="34.5" rx="2.8"/>
+          <rect class="wb-purple" x="118.8" y="20.9" width="5.6" height="26.3" rx="2.8"/>
+          <rect class="wb-purple" x="130.0" y="14.6" width="5.6" height="38.9" rx="2.8"/>
+          <rect class="wb-purple" x="141.2" y="16.8" width="5.6" height="34.4" rx="2.8"/>
+          <rect class="wb-purple" x="152.4" y="17.2" width="5.6" height="33.7" rx="2.8"/>
+          <rect class="wb-purple" x="163.6" y="16.4" width="5.6" height="35.3" rx="2.8"/>
+          <rect class="wb-purple" x="174.8" y="21.3" width="5.6" height="25.5" rx="2.8"/>
+          <rect class="wb-purple" x="186.0" y="18.4" width="5.6" height="31.1" rx="2.8"/>
+          <rect class="wb-purple" x="197.2" y="23.0" width="5.6" height="22.0" rx="2.8"/>
+          <rect class="wb-purple" x="208.4" y="19.3" width="5.6" height="29.3" rx="2.8"/>
+          <rect class="wb-purple" x="219.6" y="21.8" width="5.6" height="24.5" rx="2.8"/>
+          <rect class="wb-purple" x="230.8" y="20.6" width="5.6" height="26.8" rx="2.8"/>
+          <rect class="wb-purple" x="242.0" y="21.3" width="5.6" height="25.5" rx="2.8"/>
+          <rect class="wb-purple" x="253.2" y="24.5" width="5.6" height="18.9" rx="2.8"/>
+          <rect class="wb-purple" x="264.4" y="24.3" width="5.6" height="19.3" rx="2.8"/>
+          <rect class="wb-purple" x="275.6" y="28.7" width="5.6" height="10.6" rx="2.8"/>
+          <rect class="wb-purple" x="286.8" y="30.6" width="5.6" height="6.7" rx="2.8"/>
+          </g>
+          <text x="16" y="164" class="mono take-lbl-sel">✓ 新波形已就绪 · 1.8 s</text>
+
+          <rect class="retake-scan" x="0" y="0" width="76" height="182" fill="url(#scan-p)"/>
+        </g>
+
+        <!-- 2.0s Sea Wave Pause Gap -->
+        <g transform="translate(332, 0)">
+          <g class="gap-reveal" style="transform-origin: 0px 91px;">
+            <rect width="134" height="182" rx="14" class="gap-box"/>
+            <rect width="134" height="182" rx="14" fill="url(#gap-hatch)"/>
+            <text x="67" y="84" text-anchor="middle" class="mono gap-tx">+2.0 s</text>
+            <text x="67" y="108" text-anchor="middle" class="gap-sub">海浪留白</text>
+          </g>
+        </g>
+      </g>
+
+      <!-- CLIP 2: Always Locked & Pronunciation != Subtitle -->
+      <g class="sans" transform="translate(502, 20)">
+        <rect width="564" height="182" rx="14" class="clip-lock"/>
+        <rect x="16" y="16" width="28" height="22" rx="11" class="badge-num" opacity=".78"/>
+        <text x="30" y="31" text-anchor="middle" class="mono badge-num-tx">02</text>
+        <text x="54" y="32" class="clip-title">朗读：这是「<tspan class="hl-read">二零二七</tspan>」年的第一次旅行。</text>
+
+        <!-- Lock Badge -->
+        <g transform="translate(454, 14)">
+          <rect width="94" height="26" rx="13" class="lock-pill"/>
+          <text x="47" y="17.5" text-anchor="middle" class="lock-tx">🔒 保持原样</text>
+        </g>
+
+        <!-- Locked Waveform -->
+        <g transform="translate(0, 52)">
+          <rect class="wb-locked" x="18.0" y="27.0" width="5.4" height="6.1" rx="2.7"/>
+          <rect class="wb-locked" x="29.8" y="25.7" width="5.4" height="8.6" rx="2.7"/>
+          <rect class="wb-locked" x="41.6" y="23.8" width="5.4" height="12.3" rx="2.7"/>
+          <rect class="wb-locked" x="53.4" y="23.2" width="5.4" height="13.6" rx="2.7"/>
+          <rect class="wb-locked" x="65.2" y="21.7" width="5.4" height="16.5" rx="2.7"/>
+          <rect class="wb-locked" x="77.0" y="20.0" width="5.4" height="20.0" rx="2.7"/>
+          <rect class="wb-locked" x="88.8" y="21.5" width="5.4" height="17.0" rx="2.7"/>
+          <rect class="wb-locked" x="100.6" y="18.2" width="5.4" height="23.6" rx="2.7"/>
+          <rect class="wb-locked" x="112.4" y="22.1" width="5.4" height="15.8" rx="2.7"/>
+          <rect class="wb-locked" x="124.2" y="18.5" width="5.4" height="23.1" rx="2.7"/>
+          <rect class="wb-locked" x="136.0" y="20.2" width="5.4" height="19.7" rx="2.7"/>
+          <rect class="wb-locked" x="147.8" y="18.4" width="5.4" height="23.2" rx="2.7"/>
+          <rect class="wb-locked" x="159.6" y="17.6" width="5.4" height="24.7" rx="2.7"/>
+          <rect class="wb-locked" x="171.4" y="17.9" width="5.4" height="24.2" rx="2.7"/>
+          <rect class="wb-locked" x="183.2" y="13.8" width="5.4" height="32.3" rx="2.7"/>
+          <rect class="wb-locked" x="195.0" y="19.4" width="5.4" height="21.1" rx="2.7"/>
+          <rect class="wb-locked" x="206.8" y="12.1" width="5.4" height="35.9" rx="2.7"/>
+          <rect class="wb-locked" x="218.6" y="17.9" width="5.4" height="24.2" rx="2.7"/>
+          <rect class="wb-locked" x="230.4" y="14.2" width="5.4" height="31.6" rx="2.7"/>
+          <rect class="wb-locked" x="242.2" y="16.5" width="5.4" height="27.0" rx="2.7"/>
+          <rect class="wb-locked" x="254.0" y="16.9" width="5.4" height="26.1" rx="2.7"/>
+          <rect class="wb-locked" x="265.8" y="15.9" width="5.4" height="28.3" rx="2.7"/>
+          <rect class="wb-locked" x="277.6" y="18.4" width="5.4" height="23.3" rx="2.7"/>
+          <rect class="wb-locked" x="289.4" y="13.6" width="5.4" height="32.9" rx="2.7"/>
+          <rect class="wb-locked" x="301.2" y="19.0" width="5.4" height="22.1" rx="2.7"/>
+          <rect class="wb-locked" x="313.0" y="12.0" width="5.4" height="35.9" rx="2.7"/>
+          <rect class="wb-locked" x="324.8" y="15.9" width="5.4" height="28.3" rx="2.7"/>
+          <rect class="wb-locked" x="336.6" y="14.4" width="5.4" height="31.2" rx="2.7"/>
+          <rect class="wb-locked" x="348.4" y="15.2" width="5.4" height="29.6" rx="2.7"/>
+          <rect class="wb-locked" x="360.2" y="18.3" width="5.4" height="23.3" rx="2.7"/>
+          <rect class="wb-locked" x="372.0" y="16.8" width="5.4" height="26.4" rx="2.7"/>
+          <rect class="wb-locked" x="383.8" y="20.9" width="5.4" height="18.3" rx="2.7"/>
+          <rect class="wb-locked" x="395.6" y="17.5" width="5.4" height="25.0" rx="2.7"/>
+          <rect class="wb-locked" x="407.4" y="20.1" width="5.4" height="19.9" rx="2.7"/>
+          <rect class="wb-locked" x="419.2" y="17.6" width="5.4" height="24.8" rx="2.7"/>
+          <rect class="wb-locked" x="431.0" y="18.6" width="5.4" height="22.9" rx="2.7"/>
+          <rect class="wb-locked" x="442.8" y="19.6" width="5.4" height="20.7" rx="2.7"/>
+          <rect class="wb-locked" x="454.6" y="18.9" width="5.4" height="22.2" rx="2.7"/>
+          <rect class="wb-locked" x="466.4" y="22.8" width="5.4" height="14.4" rx="2.7"/>
+          <rect class="wb-locked" x="478.2" y="21.5" width="5.4" height="17.0" rx="2.7"/>
+          <rect class="wb-locked" x="490.0" y="24.3" width="5.4" height="11.5" rx="2.7"/>
+          <rect class="wb-locked" x="501.8" y="24.1" width="5.4" height="11.7" rx="2.7"/>
+          <rect class="wb-locked" x="513.6" y="25.5" width="5.4" height="9.0" rx="2.7"/>
+          <rect class="wb-locked" x="525.4" y="27.0" width="5.4" height="6.1" rx="2.7"/>
+        </g>
+
+        <!-- Dual Subtitle Track (SRT) -->
+        <g transform="translate(16, 122)">
+          <rect width="532" height="44" rx="10" class="sub-bar"/>
+          <rect width="532" height="44" rx="10" class="sub-bar-lit sub-lit"/>
+          <text x="16" y="27" class="clip-title" font-size="14.5">字幕：这是 <tspan class="hl-sub mono">2027</tspan> 年的第一次旅行。</text>
+          <g class="sub-lit" transform="translate(362, 10)">
+            <rect width="156" height="24" rx="12" class="link-badge"/>
+            <text x="78" y="16.5" text-anchor="middle" class="link-badge-tx mono">二零二七 ↔ 2027</text>
+          </g>
+        </g>
+      </g>
+    </g>
+
+    <!-- Bottom Export Strip -->
+    <g class="sans" transform="translate(28, 306)">
+      <rect width="1084" height="56" rx="14" class="foot-card"/>
+      <text x="20" y="33" class="clip-sub" font-weight="700">一键导出</text>
+
+      <!-- Base chips + lit overlays -->
+      <g transform="translate(98, 12)">
+        <rect width="132" height="32" rx="16" class="exp-chip"/>
+        <text x="66" y="21" text-anchor="middle" class="mono exp-tx">♪ 整段.wav</text>
+        <g class="ec1">
+          <rect width="132" height="32" rx="16" class="exp-chip-on"/>
+          <text x="66" y="21" text-anchor="middle" class="mono exp-tx-on">✓ 整段.wav</text>
+        </g>
+      </g>
+
+      <g transform="translate(242, 12)">
+        <rect width="138" height="32" rx="16" class="exp-chip"/>
+        <text x="69" y="21" text-anchor="middle" class="mono exp-tx">⊞ 分句音频/</text>
+        <g class="ec2">
+          <rect width="138" height="32" rx="16" class="exp-chip-on"/>
+          <text x="69" y="21" text-anchor="middle" class="mono exp-tx-on">✓ 分句音频/</text>
+        </g>
+      </g>
+
+      <g transform="translate(392, 12)">
+        <rect width="132" height="32" rx="16" class="exp-chip"/>
+        <text x="66" y="21" text-anchor="middle" class="mono exp-tx">▤ 字幕.srt</text>
+        <g class="ec3">
+          <rect width="132" height="32" rx="16" class="exp-chip-on"/>
+          <text x="66" y="21" text-anchor="middle" class="mono exp-tx-on">✓ 字幕.srt</text>
+        </g>
+      </g>
+
+      <g transform="translate(536, 12)">
+        <rect width="144" height="32" rx="16" class="exp-chip"/>
+        <text x="72" y="21" text-anchor="middle" class="mono exp-tx">{} script.json</text>
+        <g class="ec4">
+          <rect width="144" height="32" rx="16" class="exp-chip-on"/>
+          <text x="72" y="21" text-anchor="middle" class="mono exp-tx-on">✓ script.json</text>
+        </g>
+      </g>
+
+      <text x="1062" y="33" text-anchor="end" class="done-tx p3">✓ 改完单句，整包同步更新</text>
+      <text x="1062" y="33" text-anchor="end" class="clip-sub p1">先对比候选，用耳朵挑读法</text>
+      <text x="1062" y="33" text-anchor="end" class="clip-sub p2">重配第一句并插入留白，其余锁定</text>
+    </g>
+  </g>
+</svg>

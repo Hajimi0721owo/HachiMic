@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="206" viewBox="0 0 1140 206" role="img" aria-labelledby="ai-title ai-desc">
+  <title id="ai-title">HachiMic For AI：贴一段话，由本机 Agent 完成安装与试音闭环</title>
+  <desc id="ai-desc">四步本地闭环流程：把提示词发给本机 Agent，依次运行 plan 和 doctor 体检设备与下载量、只读复用已有缓存并安装选定组件、运行 verify 试音后交付本地访问地址。</desc>
+  <defs>
+    <linearGradient id="ai-bg" x2="1" y2=".2">
+      <stop class="ab1" stop-color="#f7f7ff"/>
+      <stop class="ab2" offset=".52" stop-color="#f2f6fe"/>
+      <stop class="ab3" offset="1" stop-color="#eefbf7"/>
+    </linearGradient>
+    <linearGradient id="beam-g" x2="1" y2="0">
+      <stop stop-color="#7c6dff" stop-opacity="0"/>
+      <stop offset=".5" stop-color="#635bff"/>
+      <stop offset="1" stop-color="#10b981"/>
+    </linearGradient>
+    <clipPath id="ai-clip"><rect width="1140" height="206" rx="18"/></clipPath>
+    <clipPath id="bar-clip"><rect x="28" y="176" width="1084" height="4" rx="2"/></clipPath>
+  </defs>
+
+  <style>
+    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Microsoft YaHei', Arial, sans-serif; }
+    .mono { font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .ab-border { fill: none; stroke: #d7ddf0; stroke-width: 1.5; }
+    .eyebrow { fill: #5a52e0; font-size: 14px; font-weight: 800; letter-spacing: .5px; }
+    .eyebrow-sub { fill: #5e6a82; font-size: 14px; font-weight: 600; }
+    .trust-pill { fill: #e7f9f3; stroke: #99e2cb; stroke-width: 1; }
+    .trust-tx { fill: #066a55; font-size: 13px; font-weight: 700; }
+
+    .node-bg { fill: #ffffff; stroke: #dce2f2; stroke-width: 1.3; }
+    .node-lit { fill: #f5f4ff; fill-opacity: .6; stroke: #6c63ff; stroke-width: 1.8; }
+    .node-num { fill: #6c63ff; font-size: 13.5px; font-weight: 800; }
+    .node-title { fill: #171d2e; font-size: 16.5px; font-weight: 800; }
+    .node-desc { fill: #5f6a82; font-size: 13.5px; font-weight: 500; }
+    .cmd-pill { fill: #f1f3fb; }
+    .cmd-tx { fill: #464e66; font-size: 12px; font-weight: 700; }
+    .chk-bg { fill: #10b981; }
+    .chk-ic { color: #ffffff; }
+
+    .conn-line { stroke: #b8c2dc; stroke-width: 2; stroke-dasharray: 3 3; }
+    .conn-dot { fill: #6c63ff; }
+    .prog-track { fill: #dfe5f2; }
+    .prog-fill { fill: url(#beam-g); }
+    .foot-note { fill: #667289; font-size: 12.5px; font-weight: 600; }
+
+    @media (prefers-color-scheme: dark) {
+      .ab1 { stop-color: #111526; }
+      .ab2 { stop-color: #10192b; }
+      .ab3 { stop-color: #0d2224; }
+      .ab-border { stroke: #27324d; }
+      .eyebrow { fill: #a59eff; }
+      .eyebrow-sub { fill: #95a4c2; }
+      .trust-pill { fill: #0a2e28; stroke: #1f6b5a; }
+      .trust-tx { fill: #6ee7b7; }
+      .node-bg { fill: #161d30; stroke: #2a3654; }
+      .node-lit { fill: #1f2245; fill-opacity: .75; stroke: #8e86ff; }
+      .node-num { fill: #a59eff; }
+      .node-title { fill: #edf1ff; }
+      .node-desc { fill: #9ca9c6; }
+      .cmd-pill { fill: #1f2942; }
+      .cmd-tx { fill: #cbd5f0; }
+      .chk-bg { fill: #10b981; }
+      .chk-ic { color: #032219; }
+      .conn-line { stroke: #3c4d73; }
+      .conn-dot { fill: #9b93ff; }
+      .prog-track { fill: #222e47; }
+      .foot-note { fill: #8c9bb8; }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .n1-lit { animation: lit1 8s ease-in-out infinite; }
+      .n2-lit { animation: lit2 8s ease-in-out infinite; }
+      .n3-lit { animation: lit3 8s ease-in-out infinite; }
+      .n4-lit { animation: lit4 8s ease-in-out infinite; }
+      .n1-chk { animation: chk1 8s ease-out infinite; }
+      .n2-chk { animation: chk2 8s ease-out infinite; }
+      .n3-chk { animation: chk3 8s ease-out infinite; }
+      .n4-chk { animation: chk4 8s ease-out infinite; }
+      .cd1 { animation: dot1 8s ease-in-out infinite; }
+      .cd2 { animation: dot2 8s ease-in-out infinite; }
+      .cd3 { animation: dot3 8s ease-in-out infinite; }
+      .prog-fill { transform-origin: 28px 0px; animation: barProg 8s linear infinite; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .n1-lit, .n2-lit, .n3-lit, .n4-lit { opacity: .5; }
+      .n1-chk, .n2-chk, .n3-chk, .n4-chk { opacity: 1; }
+      .conn-dot { opacity: 0; }
+    }
+
+    @keyframes lit1 { 0%, 4% { opacity: 0; } 8%, 22% { opacity: 1; } 28%, 100% { opacity: 0; } }
+    @keyframes lit2 { 0%, 22% { opacity: 0; } 26%, 44% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes lit3 { 0%, 44% { opacity: 0; } 48%, 66% { opacity: 1; } 72%, 100% { opacity: 0; } }
+    @keyframes lit4 { 0%, 66% { opacity: 0; } 70%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+
+    @keyframes chk1 { 0%, 12% { opacity: 0; } 16%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes chk2 { 0%, 34% { opacity: 0; } 38%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes chk3 { 0%, 56% { opacity: 0; } 60%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+    @keyframes chk4 { 0%, 76% { opacity: 0; } 80%, 92% { opacity: 1; } 97%, 100% { opacity: 0; } }
+
+    @keyframes dot1 { 0%, 18% { opacity: 0; } 22% { opacity: 1; } 28%, 100% { opacity: 0; } }
+    @keyframes dot2 { 0%, 40% { opacity: 0; } 44% { opacity: 1; } 50%, 100% { opacity: 0; } }
+    @keyframes dot3 { 0%, 62% { opacity: 0; } 66% { opacity: 1; } 72%, 100% { opacity: 0; } }
+
+    @keyframes barProg {
+      0%, 4% { transform: scaleX(0); opacity: 1; }
+      80%, 92% { transform: scaleX(1); opacity: 1; }
+      97%, 100% { transform: scaleX(1); opacity: 0; }
+    }
+  </style>
+
+  <g clip-path="url(#ai-clip)">
+    <rect width="1140" height="206" fill="url(#ai-bg)"/>
+    <rect width="1140" height="206" rx="18" class="ab-border"/>
+
+    <g class="sans">
+      <text x="28" y="34" class="eyebrow">FOR AI</text>
+      <text x="92" y="34" class="eyebrow-sub">· 一段话，让本机 Agent 自动跑完安装与验收</text>
+      <g transform="translate(894, 14)">
+        <rect width="218" height="26" rx="13" class="trust-pill"/>
+        <text x="109" y="17.5" text-anchor="middle" class="trust-tx">✓ 127.0.0.1 本地闭环运行</text>
+      </g>
+
+      
+      <g transform="translate(28, 54)">
+        <rect width="256" height="104" rx="14" class="node-bg"/>
+        <rect width="256" height="104" rx="14" class="node-lit n1-lit"/>
+        <text x="16" y="28" class="mono node-num">01</text>
+        <text x="44" y="29" class="node-title">贴一段话</text>
+        <g class="n1-chk" transform="translate(220, 12)">
+          <circle cx="11" cy="11" r="10" class="chk-bg"/>
+          <path d="M6.5 11.2l3 3 5.5-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="chk-ic"/>
+        </g>
+        <text x="16" y="57" class="node-desc">发给本机任意 Agent</text>
+        <rect x="16" y="70" width="136" height="22" rx="11" class="cmd-pill"/>
+        <text x="84" y="85" text-anchor="middle" class="mono cmd-tx">AGENTS.md</text>
+      </g>
+      <g transform="translate(304, 54)">
+        <rect width="256" height="104" rx="14" class="node-bg"/>
+        <rect width="256" height="104" rx="14" class="node-lit n2-lit"/>
+        <text x="16" y="28" class="mono node-num">02</text>
+        <text x="44" y="29" class="node-title">本机体检</text>
+        <g class="n2-chk" transform="translate(220, 12)">
+          <circle cx="11" cy="11" r="10" class="chk-bg"/>
+          <path d="M6.5 11.2l3 3 5.5-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="chk-ic"/>
+        </g>
+        <text x="16" y="57" class="node-desc">核对芯片、缓存与下载量</text>
+        <rect x="16" y="70" width="136" height="22" rx="11" class="cmd-pill"/>
+        <text x="84" y="85" text-anchor="middle" class="mono cmd-tx">plan · doctor</text>
+      </g>
+      <g transform="translate(580, 54)">
+        <rect width="256" height="104" rx="14" class="node-bg"/>
+        <rect width="256" height="104" rx="14" class="node-lit n3-lit"/>
+        <text x="16" y="28" class="mono node-num">03</text>
+        <text x="44" y="29" class="node-title">只读复用安装</text>
+        <g class="n3-chk" transform="translate(220, 12)">
+          <circle cx="11" cy="11" r="10" class="chk-bg"/>
+          <path d="M6.5 11.2l3 3 5.5-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="chk-ic"/>
+        </g>
+        <text x="16" y="57" class="node-desc">🔒 外部缓存绝不动原件</text>
+        <rect x="16" y="70" width="136" height="22" rx="11" class="cmd-pill"/>
+        <text x="84" y="85" text-anchor="middle" class="mono cmd-tx">install --yes</text>
+      </g>
+      <g transform="translate(856, 54)">
+        <rect width="256" height="104" rx="14" class="node-bg"/>
+        <rect width="256" height="104" rx="14" class="node-lit n4-lit"/>
+        <text x="16" y="28" class="mono node-num">04</text>
+        <text x="44" y="29" class="node-title">试音并交付</text>
+        <g class="n4-chk" transform="translate(220, 12)">
+          <circle cx="11" cy="11" r="10" class="chk-bg"/>
+          <path d="M6.5 11.2l3 3 5.5-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="chk-ic"/>
+        </g>
+        <text x="16" y="57" class="node-desc">验证出声后返回访问地址</text>
+        <rect x="16" y="70" width="136" height="22" rx="11" class="cmd-pill"/>
+        <text x="84" y="85" text-anchor="middle" class="mono cmd-tx">verify → url</text>
+      </g>
+      
+      <g transform="translate(284, 106)">
+        <line x1="2" y1="0" x2="18" y2="0" class="conn-line"/>
+        <circle cx="10" cy="0" r="3.5" class="conn-dot cd1"/>
+      </g>
+      <g transform="translate(560, 106)">
+        <line x1="2" y1="0" x2="18" y2="0" class="conn-line"/>
+        <circle cx="10" cy="0" r="3.5" class="conn-dot cd2"/>
+      </g>
+      <g transform="translate(836, 106)">
+        <line x1="2" y1="0" x2="18" y2="0" class="conn-line"/>
+        <circle cx="10" cy="0" r="3.5" class="conn-dot cd3"/>
+      </g>
+
+      <!-- Bottom Slim Progress Bar -->
+      <rect x="28" y="176" width="1084" height="4" rx="2" class="prog-track"/>
+      <g clip-path="url(#bar-clip)">
+        <rect x="28" y="176" width="1084" height="4" rx="2" class="prog-fill"/>
+      </g>
+      <text x="570" y="196" text-anchor="middle" class="foot-note">Mac (MLX 1.7B) · Windows 11 x64 (CPU / CUDA 0.6B) · 均无需云端配音账号或 API Key</text>
+    </g>
+  </g>
+</svg>
