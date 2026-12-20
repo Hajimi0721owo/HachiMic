@@ -2,17 +2,37 @@
 
 ## 先确认能在用户的电脑执行命令
 
-在 HachiMic 项目根目录运行命令。已有的 voice-studio 目录可继续使用，无需移动用户数据。不要把服务器或远程沙箱的环境误认成用户的电脑。工作室默认监听本地回环端口。本机终端可用、麦克风可用、当前会话能连续调用工具，是三个独立条件。
+不要把服务器或远程沙箱当成本机。工作室默认监听本地回环端口。分别确认本机终端、麦克风是否可用，以及当前会话能否连续调用工具。
 
-**Windows 11 x64 预览**　先按 [Windows 指南](windows.md) 安装。用 `.\voice.cmd` 替换下文的 `./voice`。先运行 `.\voice.cmd plan --json`，再以选定的 `--profile cpu-06`、`cuda-06` 或 `cuda-17` 做 `doctor` 和 `install`。确认后才可加 `--yes`，按需加 `--with-asr`。以 `first_url` 引导用户。所有 Windows 合成命令都要明确给出授权音色 ID。传动态文稿或回答用 `--text-file` 或进程的 UTF-8 标准输入，勿拼接到 shell。Windows 默认按段返回音频。兼容的 `cuda-06` 自动加速，首次合成后核对 `status --json` 的 `cuda_graph` 与 `main_graph`。网页[流式试听](windows.md#加速与流式试听)由用户主动开启。`cuda_preview` 表示可尝试，实际交付以任务的 `delivery` 为准。停播和取消计算是两件事。`check --json` 仅做只读检查，`check --install-runtime` 会安装依赖，须另获同意。
+优先复用已下载的 HachiMic 仓库，原有的 `voice-studio` 目录可继续使用，无需移动用户数据。尚未下载时，克隆到独立目录，不要覆盖用户已有项目。进入源码根目录后再执行安装命令。
 
-**Mac 安装步骤**
+## 两个平台都要确认
+
+- **下载预算**　`plan` 和 `doctor` 的 `model_download_bytes` 只统计当前选中的模型。用户选装听写后，给两条命令都加上 `--with-asr` 重新预检。与用户确认更新后的预算，再用相同选项安装。
+- **下载源**　Mac 自动安装 Qwen3-TTS 1.7B。Windows 按 `--profile` 选择模型，`cpu-06` 和 `cuda-06` 使用 0.6B，`cuda-17` 使用 1.7B。访问 Hugging Face 慢时，可在 `install` 命令后加 `--source modelscope`，从 ModelScope 下载配音模型。听写模型仍从 Hugging Face 下载。
+- **音色来源**　新安装的 `kimi` 对应「预设音色1-哈基米」。旧安装可能绑定外部预设，单凭 `list --json` 返回的 `preset=true` 无法确认是随附录音。发现旧绑定或来源不明时，先向用户确认，确认前不要用它运行 `verify` 或合成语音。
+
+## Windows 11 x64 预览
+
+1. **环境预检**　按 [Windows 指南](windows.md) 运行 `.\voice.cmd plan --json`。下文的 `./voice` 在 Windows 上换成 `.\voice.cmd`。`check --json` 只读，`check --install-runtime` 会安装依赖，须另获同意。
+2. **选择组件**　为 `--profile` 选择 `cpu-06`、`cuda-06` 或 `cuda-17`。按所选方案运行 `plan --json` 和 `doctor --json`。选装听写后，带上 `--with-asr` 重新核算。
+3. **安装启动**　`install` 必须带上预检时的 `--profile` 和听写选项。用户确认后才加 `--yes`，需要换源时加 `--source modelscope`。装好后运行 `.\voice.cmd start --json`，把 `first_url` 发给用户。
+4. **合成验证**　用 `--voice` 为每条合成命令指定已授权的音色 ID。先用 `list --json` 核对名称和 ID，确认来源后再运行 `verify`。
+
+   动态文稿或回答用 `--text-file` 传文件，或用 `--text-file -` 从进程标准输入读取 UTF-8，不要拼接到 shell 命令。
+5. **加速检查**　兼容的 `cuda-06` 自动加速。首次合成后运行 `.\voice.cmd status --json`，分别检查 `cuda_graph` 和 `main_graph` 是否为 `active`。
+
+   默认按段返回音频。网页[流式试听](windows.md#加速与流式试听)由用户主动开启。`cuda_preview` 仅表示可以尝试，实际交付看任务的 `delivery`。停播和取消计算是两个操作。
+
+## Mac 安装步骤
 
 1. 运行 `./voice plan --json`，再运行 `./voice doctor --json` 复核权重。若文件存在而未通过校验，使用后者估算。当前需要 Apple Silicon。若环境无法读取硬件信息，明确表示未知。
-2. 给用户解释 `components` 的用途与 `download_bytes`、`extra_disk_bytes`。只配音选择 tts，语音听写和语音提问另加 asr。本机合成无需按次调用云服务，Python 运行环境、缓存、重试网络流量另算。外部已核对的资源只读复用，绝不要删除或移动原件。
-3. 用户已有自定义目录时，使用 `./voice bind tts "目录"`、`./voice bind asr "目录"`。不要把私人路径、用户参考音或授权材料写进公开文档。
-4. 选定后运行 `./voice install --yes --json`，需要听写才加 `--with-asr`。安装前核对[模型条款](sources.md)。如更新已运行服务，等用户无活跃任务后再停止并重新启动。运行 `./voice start --json` 取得 URL，优先交付 `first_url`。
-5. 运行 `./voice list --json`。全新安装可直接用「预设音色1-哈基米」试音。确认名称和 ID 后，按用户意愿运行 `./voice verify --voice kimi --json`。可用 `./voice say --voice kimi --seed 13 --json` 生成欢迎语，不自动外放。若存在旧绑定，先与用户核对，不擅自调用私人声音。要创建新音色，给出工作室地址加 `/voices?new`，等待用户授权、试听、保存并指定音色 ID。
+2. 解释 `components` 中各组件的用途、`download_bytes` 和 `extra_disk_bytes`。只配音选 `tts`，听写或语音提问另选 `asr`，带 `--with-asr` 重跑预检。本机合成无需按次调用云服务，Python 环境、缓存和重试流量另算。
+3. 用户已有自定义目录时，使用 `./voice bind tts "目录"`、`./voice bind asr "目录"`。外部资源只读复用，不要删除或移动原件。不要把私人路径、用户参考音或授权材料写进公开文档。
+4. 核对[模型条款](sources.md)，让用户确认预算。更新已有服务时，等任务结束后再停止服务。运行 `./voice install --yes --json`，选装听写时保留 `--with-asr`，换源时加 `--source modelscope`。
+5. 运行 `./voice start --json`，把 `first_url` 发给用户。用 `./voice list --json` 核实 `kimi`，旧绑定先询问用户。确认后按用户意愿运行 `./voice verify --voice kimi --json`。
+
+   可用 `./voice say --voice kimi --seed 13 --json` 生成欢迎语，不自动外放。要创建新音色，给出工作室地址加 `/voices?new`，等待用户授权、试听、保存并指定音色 ID。
 6. 向用户交付实际 URL、可用功能、还需授权的能力、当前 AI 能否接入、`./voice help` 和停止方式。只有 `verify` 通过才能说已完成合成验收。
 
 ## 让当前会话开口

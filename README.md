@@ -43,7 +43,7 @@ Hajimi0721owo/HachiMic
 <details>
 <summary><strong>Mac</strong>　双击「安装声音工作室.command」</summary>
 
-需要 Python 3.9+ 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。在项目根目录执行以下命令。
+需要 Python 3.9+ 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。已安装 Homebrew 时可用 `brew install uv`。在项目根目录执行以下命令。
 
 ```sh
 ./voice plan
@@ -52,7 +52,10 @@ Hajimi0721owo/HachiMic
 ./voice open
 ```
 
-自动填写录音原文或用语音提问时，把安装命令换成 `./voice install --with-asr`。[磁盘预算和缓存设置](docs/usage.md#apple-芯片-mac)
+- `--with-asr` 加装听写，支持自动填写录音原文和语音提问。请同时用于 `plan`、`doctor` 和 `install`。
+- Mac 自动安装 Qwen3-TTS 1.7B。访问 Hugging Face 慢时，可在 `install` 命令后加 `--source modelscope`，从 ModelScope 下载配音模型。听写模型仍从 Hugging Face 下载。
+
+[磁盘预算和缓存设置](docs/usage.md#apple-芯片-mac)
 
 </details>
 
