@@ -8,7 +8,7 @@ HachiMic 仅将本项目有权授权的自有代码按 [Apache License 2.0](../L
 
 哈基米的初始音色源于 [Qwen3-TTS VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) 的文字描述设计。后续使用 [Qwen3-TTS Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-Base) 参考已有语音合成口播，再从口播中选取样本。使用这些样本无需安装 VoiceDesign。
 
-「预设音色1-哈基米」使用 4 秒的默认参考音。另有三段口播可按需导入。[四段 WAV 和同名逐字稿](../examples/references/README.md)适用项目单独授予的[录音与配文许可](../presets/LICENSE.md)，可免费复制、改编、再分发、复刻和商用，署名与推荐完全自愿。模型许可与这些素材的许可各自独立。仓库不含声纹向量、模型权重或其他个人录音。
+「预设音色1-哈基米」使用 4 秒的默认参考音。另有三段口播可按需导入。[四段 WAV 和同名逐字稿](../examples/references/README.md)的使用范围见[录音与配文许可](../presets/LICENSE.md)。模型许可与这些素材的许可各自独立。仓库不含声纹向量、模型权重或其他个人录音。
 
 自建音色请使用本人或已有明确授权的单人录音。保存前需确认授权并合成试听。公开成品、商业使用、转交录音或允许他人继续复刻，请分别核实授权范围。按适用规定标识 AI 合成内容，不得冒充他人或误导听众。
 
