@@ -44,8 +44,10 @@ function help() {
       </section>
       <section>
         <h2>使用哈基米预设</h2>
-        <p>另三段口播与逐字稿在 examples/references 目录，可在音色库按需导入。四段录音与配文可复刻、改编、分享和商用，详见项目中的 presets/LICENSE.md。请按适用规定标明 AI 合成，避免冒充或误导。</p>
-        <p>如果喜欢这个声音，欢迎在作品简介里提一句 HachiMic 和作者的 B 站账号。署名和推荐完全自愿。</p>
+        <p>另三段口播与逐字稿在 examples/references 目录，可在音色库按需导入。</p>
+        <p>欢迎用哈基米的声音创作并从作品中获得收入。也希望你能在作品简介里提一句 HachiMic 和原作者的 B 站账号，帮我们小小地宣传一下。</p>
+        <p><strong>出售音色包、收费解锁该音色、提供付费合成或代配服务，须先取得我们的书面同意。</strong></p>
+        <p>完整条款见项目中的 presets/LICENSE.md。已按旧版许可获得的授权不受影响。请按适用规定标明 AI 合成，避免冒充或误导。</p>
       </section>
       <section id="commands"><h2>给 Agent 的快捷命令</h2><p>在项目目录执行，更多用法见 docs/agents.md。</p></section>
     </div>`
