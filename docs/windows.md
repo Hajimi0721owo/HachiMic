@@ -22,31 +22,35 @@ Windows 11 x64 本地预览。先试一小句。配音不需要订阅、API Key 
 
 ## 给本机 Agent
 
-在项目根目录运行。下面以 CPU 为例，替换 `--profile` 后可比较不同方案。`plan` 只看大小，`doctor` 会逐文件核对 SHA-256。已有授权缓存可先设置当前终端的 `VOICE_TTS_DIR`、`VOICE_ASR_DIR` 指向各自的完整模型目录。预检也会识别标准 Hugging Face 和 ModelScope 缓存。
+在项目根目录运行。下面以 CPU 为例，替换 `--profile` 后可比较不同方案。运行一条 `doctor --json` 即可逐文件核对 SHA-256，并在 `options` 与 `sources` 中一次返回仅配音、配音加听写两档预算及脱敏来源摘要（仅快速看大小可用 `plan --json`）。`VOICE_HOME` 必须设在源码目录外。已有授权缓存可设置当前终端的 `VOICE_TTS_DIR`、`VOICE_ASR_DIR`、`HF_HOME`、`HF_HUB_CACHE` 或 `MODELSCOPE_CACHE`。预检也会识别默认 Hugging Face 和 ModelScope 缓存。
 
 ```powershell
-.\voice.cmd plan --profile cpu-06 --json
 .\voice.cmd doctor --profile cpu-06 --json
 ```
 
-展示所选档位和 `components` 中各项用途。`model_download_bytes` 是所选模型预计新增下载量，`model_disk_bytes` 包含本地复制，`package_bytes` 是待安装依赖包预算，`runtime_reserve_bytes` 是运行环境预留量。完整缓存只读绑定，部分缓存按文件复用，换档可共享约 682 MB 分词器权重。未装 Python 时由系统 PowerShell 预检，运行环境按新装估算。
+先从 `options.speech` 与 `options.speech_and_dictation` 说明两档的 `estimated_download_bytes` 合计下载估算和 `recommended_free_bytes` 建议预留空间，核对 `disk_free_bytes` 与 `sources`。需要明细时再展开所选档位和 `components` 中各项用途。`model_download_bytes` 是所选模型预计新增下载量，`model_disk_bytes` 包含本地复制，`package_bytes` 是待安装依赖包预算，`runtime_reserve_bytes` 是运行环境预留量。完整缓存只读绑定，部分缓存按文件复用，换档可共享约 682 MB 分词器权重。未装 Python 时由系统 PowerShell 预检，运行环境按新装估算。
 
-用户确认后，执行与预检一致的方案。如需听写，在预检、校验和安装时都加 `--with-asr`。若已启动，先确认没有进行中的任务，再停止。需要换源时，`--source modelscope` 仅更换 Qwen 下载源，校验标准相同。
+用户确认后，执行与所选功能一致的方案。如需听写，在安装时加 `--with-asr`。检测到自定义包源环境变量时会拦截提示核对。若已启动，先确认没有进行中的任务，再停止。需要换源时，`--source modelscope` 仅更换 Qwen 下载源，校验标准相同。
 
 ```powershell
 .\voice.cmd install --profile cpu-06 --yes --json
 .\voice.cmd start --json
 ```
 
-把返回的 `first_url` 给用户。用 `list` 核实 `kimi` 对应「预设音色1-哈基米」即可运行示例。要用自建音色，由用户在网页授权、试听和保存，再把 `kimi` 换成用户指定的 ID。
+若预检发现外部绑定，启动前先核对授权。把返回的 `first_url` 给用户。自动试音需要 `preset_source=bundled`，并用 `list` 核实 `kimi` 对应「预设音色1-哈基米」。来源不明时先停下，不能仅凭音色名判断。
 
 ```powershell
 .\voice.cmd list --json
-.\voice.cmd verify --voice kimi --json
+.\voice.cmd verify --voice kimi --bundled --out "$HOME\HachiMic.wav" --json
+```
+
+交付 `file` 指向的试听，分别说明 `synthesis` 和 `asr_check` 的结果。以后可用下面的命令合成自己准备的 UTF-8 短稿。自建音色由用户在网页授权、试听并保存，再把 `kimi` 换成指定 ID。
+
+```powershell
 .\voice.cmd say --text-file .\line.txt --voice kimi --out .\first.wav --json
 ```
 
-`line.txt` 是自己准备的 UTF-8 短稿。`say` 不覆盖已有文件。Agent 传递任意文字优先用 `--text-file`，或用 `--text-file -` 并通过进程标准输入写入 UTF-8 字节。避免将用户文稿或回答拼进批处理命令。接入已有 AI 另见 [Agent 指南](agents.md)，以网页复制的本机命令为准。
+`say` 不覆盖已有文件。Agent 传递任意文字优先用 `--text-file`，或用 `--text-file -` 并通过进程标准输入写入 UTF-8 字节。避免将用户文稿或回答拼进批处理命令。接入已有 AI 另见 [Agent 指南](agents.md)，以网页复制的本机命令为准。
 
 ## 只检查，不下载模型
 

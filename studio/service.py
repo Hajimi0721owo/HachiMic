@@ -15,6 +15,9 @@ class Studio:
     def __init__(self):
         settings = config()
         self.library = Library(models.preset(settings))
+        self.preset_source = "external" if "kimi" in settings else "bundled"
+        if self.library.builtin is None:
+            self.preset_source = "missing"
         self.archive = Archive()
         self.bridge = Bridge()
         self.profile = settings.get("profile") if WINDOWS else "mlx"
@@ -23,7 +26,7 @@ class Studio:
         backend = CATALOG["profiles"].get(self.profile, {"device": "mlx", "model": "tts"})
         test_only = settings.get("diagnostic") is True
         tts = None if test_only else models.locate(backend["model"], settings, verify=WINDOWS)
-        asr_enabled = not test_only and (not WINDOWS or settings.get("with_asr"))
+        asr_enabled = not test_only and settings.get("with_asr", not WINDOWS)
         asr = models.locate("asr", settings, verify=WINDOWS) if asr_enabled else None
         self.recognition = Recognition(asr)
         self.renders = Renders(tts, self.library, self.archive, self.recognition, backend["device"])
@@ -47,7 +50,7 @@ class Studio:
                     render_timeout=900 if WINDOWS else 300,
                     loaded=self.renders.engine is not None, asr=bool(self.recognition.folder),
                     tempo=bool(shutil.which("ffmpeg")), greeting=GREETING, phrase=PHRASE,
-                    voices=self.library.listing())
+                    voices=self.library.listing(), preset_source=self.preset_source)
 
     def sound(self, key):
         try:
@@ -66,6 +69,11 @@ class Studio:
             return {"warming": self.renders.warming}
         if route == "review":
             return self.archive.review(data["id"])
+        if route == "render-bundled":
+            # Check the live instance even if it restarted after the CLI read status.
+            if self.preset_source != "bundled" or data.get("voice") != "kimi":
+                raise StudioError("当前服务没有使用随附预设，已停止试音。")
+            return self.renders.submit(dict(text=GREETING, voice="kimi", seed=13, temporary=True)).summary()
         if route == "render":
             return self.renders.submit(data).summary()
         if route == "job":

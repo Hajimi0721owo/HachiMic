@@ -1,5 +1,22 @@
 # 变更记录
 
+## 未发布 · 单命令双档预检与缓存识别
+
+- `doctor --json` 和 `plan --json`（含 Mac 无 Python、Windows 无 Python 预检）单次只读扫描即可在 `options` 与 `sources` 中同时返回两档预算、可用空间、`cache_verified` 及脱敏来源摘要，保留原有单档字段。Mac 交互安装亦不再重复校验模型。
+- 预检检测自定义下载源环境变量时仅提示变量名并标记需核对，不输出自定义 URL、令牌或路径；普通 `install` 与 `setup` 统一拦截未知 WHEEL/Python 自定义源。
+- 支持 `MODELSCOPE_CACHE` 标准目录与 `___` 转义目录名，兼容默认缓存并与用户指定路径隔离；在报价前拦截指向源码根或子目录（含不存在的子目录与符号链接）的 `VOICE_HOME`。
+- 精简 Agent 首次答复为一屏约 150–200 字，对齐 [README.md](README.md)、[AGENTS.md](AGENTS.md) 与 [Agent 指南](docs/agents.md)。
+
+## 未发布 · 安装引导与多工作室隔离
+
+- Apple 芯片 Mac 无需预装 Python 就能查看两档预算，明确确认后可补齐专用工具。首页动效与首次试听命令同步更新。
+- CLI 先核对当前目录与端口的实例身份，再发送操作。旧服务仍用原入口管理，见[运行标记说明](docs/deployment.md#端口冲突或异常退出)。
+
+## 未发布 · 安装与第一句试听
+
+- [安装说明](docs/deployment.md)列出两档功能、下载来源、空间和数据保留。Mac 双击安装在确认前按所选功能核算用量，间接依赖使用版本约束。
+- 增加随附预设保护和验证音频导出。新安装遇到听写模型失败时保留已就绪的基础配音配置。
+
 ## 未发布 · HachiMic（哈基麦）
 
 - Give your AI a voice. 给你的 AI 一个声音。网页、安装引导、欢迎语和 Agent 接入指令使用新名称。网页导出的音频、字幕和压缩包使用 HachiMic 文件名。

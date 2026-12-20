@@ -39,6 +39,31 @@
     "size": 26909320,
     "sha256": "d95567e9470dc48ff03265f420c3c6973f6437f18a79d5e00b6eb4b2d9379907"
   },
+  "disk_margin_bytes": 256000000,
+  "windows_runtime": {
+    "package_multiplier": 3,
+    "base_bytes": 800000000
+  },
+  "mac": {
+    "tools": {
+      "python": {
+        "version": "3.12.16",
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only.tar.gz",
+        "size": 22885300,
+        "sha256": "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4",
+        "reserve_bytes": 200000000
+      },
+      "uv": {
+        "version": "0.11.26",
+        "url": "https://files.pythonhosted.org/packages/7b/5e/cf7b94ed3b1932c2a62573dcd388ad6c1da5c52111cd71ab7f20faa4a0aa/uv-0.11.26-py3-none-macosx_11_0_arm64.whl",
+        "size": 22949576,
+        "sha256": "7b6d078d2ce83897884c2330c0676f27be4bf3d223fb2a409460f579fb5f0a98",
+        "reserve_bytes": 100000000
+      }
+    },
+    "package_estimate_bytes": 155000000,
+    "runtime_reserve_bytes": 3500000000
+  },
   "package_bytes": {
     "common": 216913880,
     "asr": 19651146,

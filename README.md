@@ -18,29 +18,25 @@
 把这段话发给能在本机运行命令的 Agent。直接用网页配音无需 AI 账号或 API Key。
 
 ```text
-请在本机安装并启动 GitHub 项目
-Hajimi0721owo/HachiMic
-
-读 AGENTS.md 和 docs/agents.md。
-用 plan 和 doctor 查设备和模型，
-告诉我下载量，等我选好组件再安装。
-用 list 找哈基米预设。没有就问我。
-只用它运行 verify 试合成。
-不要上传录音或自动外放。
-把 first_url 和启停方法发我，
-告诉我当前对话能否接入。
-首次安装成功后，单独问我是否点 Star。
+请帮我在本机装 Hajimi0721owo/HachiMic。
+按 AGENTS.md 先帮我看看这台电脑能不能本地免费跑（读文档不用播报），
+查完简短告诉我剩余空间、只装配音或连听写一起装各要下载和预留多少、
+从哪下载，等我确认要装哪种再动手。
+我确认后再装，启动并用随附的哈基米存一句试听 WAV，发我地址和启停方法；
+语音留在本机，别用私人音色、别开麦或自动外放。
 ```
 
+[先看安装影响、下载来源与卸载方法](docs/deployment.md) · [逐项清单](docs/install-plan.json)
+
 <p align="center">
-  <img src="docs/for-ai.svg" width="100%" alt="HachiMic For AI：贴一段话，由本机 Agent 完成体检、只读复用缓存安装与试音闭环">
+  <img src="docs/for-ai.svg" width="100%" alt="发给本机 Agent，确认方案后自动安装并保存一句试听。打开工作室即可配音，也可接入自己的 AI。">
 </p>
 
 ## 自己安装
 
-下载完整源码并解压。只做配音，选下表中的模型即可。语音提问和自动听写另需约 **240 MB**，运行环境另计。
+下载完整源码并解压。下表仅列配音模型。语音提问和自动听写另需约 **240 MB** 的模型。[查看含依赖的下载量与建议预留空间](docs/deployment.md#选你需要的功能)。
 
-| 设备 | 配音方案 | 大小 |
+| 设备 | 配音方案 | 模型大小 |
 | :--- | :--- | ---: |
 | [Apple 芯片 Mac](docs/usage.md#apple-芯片-mac) | MLX 1.7B | 4.54 GB |
 | [Windows 11 x64](docs/windows.md) 预览版 | CPU 或 CUDA 0.6B | 2.52 GB |
@@ -48,19 +44,19 @@ Hajimi0721owo/HachiMic
 <details>
 <summary><strong>Mac</strong>　双击「安装声音工作室.command」</summary>
 
-需要 Python 3.9+ 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。已安装 Homebrew 时可用 `brew install uv`。在项目根目录执行以下命令。
+没有 Python 或 uv 也能先看预算。确认后才会把缺少的工具装进工作室专用目录。双击安装会自动打开网页，也可用终端执行以下命令。
 
 ```sh
 ./voice plan
 ./voice doctor
-./voice install
+./voice setup
 ./voice open
 ```
 
-- `--with-asr` 加装听写，支持自动填写录音原文和语音提问。请同时用于 `plan`、`doctor` 和 `install`。
-- Mac 自动安装 Qwen3-TTS 1.7B。访问 Hugging Face 慢时，可在 `install` 命令后加 `--source modelscope`，从 ModelScope 下载配音模型。听写模型仍从 Hugging Face 下载。
+- `--with-asr` 加装听写，支持自动填写录音原文和语音提问。预检默认一次给出两档预算，安装时按需加 `--with-asr` 或在交互安装时选第 2 项。
+- Mac 使用 Qwen3-TTS 1.7B。工具就绪后，访问 Hugging Face 慢时，可在 `install` 命令后加 `--source modelscope`，从 ModelScope 下载配音模型。听写模型仍从 Hugging Face 下载。
 
-[磁盘预算和缓存设置](docs/usage.md#apple-芯片-mac)
+[磁盘预算和缓存设置](docs/deployment.md#用量缓存与恢复)
 
 </details>
 
@@ -108,11 +104,17 @@ Hajimi0721owo/HachiMic
 <details>
 <summary>从命令行生成候选，再到网页选段</summary>
 
-下面用随附的哈基米（`kimi`）。要换音色，用第一条命令找到你已获授权的音色 ID，替换 `kimi`。Windows PowerShell 将 `./voice` 换成 `.\voice.cmd`。
+先打开 `start` 返回的 `first_url`。下例只用随附的哈基米（`preset_source=bundled`），试听文件已存在时请换文件名。发现旧绑定时先核对授权，勿自动换声。Windows 见[首次试听](docs/windows.md#给本机-agent)。
 
 ```sh
+./voice start --json
 ./voice list --json
-./voice verify --voice kimi --json
+./voice verify --voice kimi --bundled --out ~/Hi.wav --json
+```
+
+点击返回的 `file` 所指的 WAV 试听。满意后再生成分句候选。
+
+```sh
 ./voice batch docs/example.json --voice kimi --takes 2 --out narration.zip --json
 ```
 

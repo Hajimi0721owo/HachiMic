@@ -49,23 +49,23 @@ Windows 采用 PyTorch。兼容的 `cuda-06` 设备默认使用 CUDA Graph。已
 
 ### Apple 芯片 Mac
 
-需要 Apple 芯片、macOS、可用的 `python3`（3.9+，运行引导程序）和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。uv 会为推理安装隔离的 Python 3.12 环境。可选 [FFmpeg](https://ffmpeg.org/) 用于不变调变速，未安装仍可按原速配音。网页不需要 Node、容器或 CDN。
+Apple 芯片 Mac 可先用系统工具检查，无需先安装 Python 或 uv。引导入口会说明[缺少的工具与用量](deployment.md#mac-缺少工具时)，确认后在工作室目录准备 Python 3.12 和 uv。可选 [FFmpeg](https://ffmpeg.org/) 用于不变调变速，未安装仍可按原速配音。网页不需要 Node、容器或 CDN。
 
-如果已安装 Homebrew，可用 `brew install uv`。双击「安装声音工作室.command」按提示选择，或在项目目录依次操作。
+双击「安装声音工作室.command」按提示选择。终端用户可先检查再运行 `./voice setup`。
 
 ```sh
 ./voice plan
 ./voice doctor
 ```
 
-`plan` 快速检查文件是否齐全，`doctor` 逐个校验 SHA-256。会查找标准 Hugging Face、ModelScope 缓存以及用户曾指定的目录。自定义模型目录可在安装前绑定，源文件保持只读。
+有可用的 Python 时，`plan` 快速检查文件是否齐全，`doctor` 逐个校验 SHA-256；单次执行即同时计算仅配音与加装听写两档预算和来源摘要，不会重复读取模型。没有 Python 时两者都按无缓存估算。会查找标准 Hugging Face（`HF_HOME` / `HF_HUB_CACHE`）、ModelScope（`MODELSCOPE_CACHE` 及默认目录）缓存以及用户曾指定的目录。自定义模型目录可在安装前绑定，源文件保持只读。
 
 ```sh
 ./voice bind tts "/path/to/Qwen3-TTS-12Hz-1.7B-Base"
 ./voice bind asr "/path/to/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17"
 ```
 
-选择一条安装命令。安装默认从 Hugging Face 下载模型，已通过校验的模型不会重复下载。如需从 ModelScope 获取 Qwen，添加 `--source modelscope`，听写仍来自 Hugging Face。
+工具齐备后，也可以跳过交互引导，选择一条安装命令。安装默认从 Hugging Face 下载模型，已通过校验的模型不会重复下载。如需从 ModelScope 获取 Qwen，添加 `--source modelscope`，听写仍来自 Hugging Face。
 
 ```sh
 ./voice install              # 合成与复刻
@@ -77,9 +77,9 @@ Windows 采用 PyTorch。兼容的 `cuda-06` 设备默认使用 CUDA Graph。已
 | Qwen3-TTS 12Hz 1.7B Base<br>配音与复刻必需 | 约 4.54 GB |
 | SenseVoiceSmall INT8<br>录音听写、对话语音输入、候选质检 | 约 240 MB |
 
-运行 `./voice doctor --json`，查看校验本地缓存后的预计下载字节数 `model_download_bytes`。选装听写时加 `--with-asr`。
+运行 `./voice doctor --json`，一次查看两档方案（`options.speech` 与 `options.speech_and_dictation`）校验本地缓存后的预计下载字节数和建议预留空间。
 
-表中为无缓存时的模型文件大小，不含 Python、应用依赖、临时文件、重试流量和合成结果。全新安装建议预留至少 8 GB 磁盘空间。安装脚本按文件续传，服务端不支持续传时会重新下载该文件。安装或更改绑定后，停止已启动的服务，再打开。
+表中为无缓存时的模型文件大小，不含 Python、应用依赖、临时文件、重试流量和合成结果。全新安装建议按 `doctor --json` 的 `recommended_free_bytes` 预留，含所缺工具、模型和依赖的合计估算见 `estimated_download_bytes`。详见[安装与恢复](deployment.md)。安装脚本按文件续传，服务端不支持续传时会重新下载该文件。安装或更改绑定后，停止已启动的服务，再打开。
 
 运行 `./voice open`，按[网页步骤](#用网页配第一句)试听哈基米或创建音色。
 
@@ -94,7 +94,7 @@ Mac 省略 `--voice` 时只会使用可用的 `kimi`。已有旧绑定时先看[
 ./voice say "海风吹过站台。" --voice kimi --out first.wav --json
 ```
 
-`say` 不覆盖已有文件。`verify` 会实际合成通用欢迎语、读取 WAV 并在可用时听写。验证本身不打开麦克风或扬声器。
+`say` 不覆盖已有文件。`verify` 会实际合成通用欢迎语、读取 WAV 并在可用时听写。验证本身不打开麦克风或扬声器。Mac 新安装可加 `--bundled --out ~/HachiMic.wav` 只用随附预设并保存这次试听，已有文件不会被覆盖。保存时请分别查看 `synthesis` 和 `asr_check`。
 
 ## 给一段视频配音
 

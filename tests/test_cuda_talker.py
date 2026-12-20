@@ -1,11 +1,9 @@
-"""CPU tests for the guarded adapter, retry lifecycle and loopback-only client."""
+"""CPU tests for the guarded adapter and retry lifecycle."""
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock, patch
-from urllib.request import HTTPSHandler, ProxyHandler
+from unittest.mock import Mock
 
-from studio import cuda_talker as fast, client
-from studio.settings import StudioError
+from studio import cuda_talker as fast
 
 
 class TestMainReplay(TestCase):
@@ -72,12 +70,3 @@ class TestMainReplay(TestCase):
             adapter.generate(call)
         call.assert_called_once()
         self.assertIs(adapter.core.forward, adapter.original)
-
-    def test_loopback_client_no_proxy_https_or_redirect(self):
-        with patch('urllib.request.getproxies', side_effect=AssertionError):
-            opener = client.local_opener()
-        self.assertFalse(any(isinstance(h, (HTTPSHandler, ProxyHandler)) for h in opener.handlers))
-        handler = next(h for h in opener.handlers if isinstance(h, client.LocalOnly))
-        with self.assertRaises(StudioError):
-            handler.redirect_request(None, None, 302, '', {}, 'http://127.0.0.1/')
-        self.assertEqual(set(opener.handle_open), {'http', 'unknown'})

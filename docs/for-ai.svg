@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="424" viewBox="0 0 1140 424" role="img" aria-labelledby="ag-title ag-desc">
-  <title id="ag-title">HachiMic For AI：在终端对 Agent 说一句「帮我部署这个项目」，自动完成体检、安装与试音</title>
-  <desc id="ag-desc">双屏联动展示 HachiMic 的 Agent 一键部署流程：左屏在终端输入「帮我部署这个项目：Hajimi0721owo/HachiMic」，Agent 自动读取 AGENTS.md 并执行 plan、doctor、install、start 与 verify；右屏同步完成设备与缓存体检、本地安装，并点亮 127.0.0.1:8765 本地声音工作室与哈基米试音声波。</desc>
+  <title id="ag-title">发给 Agent，确认方案后自动安装并试音</title>
+  <desc id="ag-desc">先检查设备、缓存和用量。确认后安装，按 start 返回的 first_url 打开工作室，用随附哈基米保存一句试听 WAV。AI 对话需接入自己的 Agent。</desc>
   <defs>
     <linearGradient id="bg-g" x2="1" y2=".3">
       <stop class="bg1" stop-color="#f7f7ff"/>
@@ -246,16 +246,21 @@
       82% { opacity: 1; }
       100% { transform: translateX(42px); opacity: 0; }
     }
+    .compact { display: none; }
+    @media (max-width: 680px) {
+      .desktop { display: none; }
+      .compact { display: inline; }
+    }
   </style>
 
-  <g clip-path="url(#outer-clip)">
+  <g class="desktop" clip-path="url(#outer-clip)">
     <rect width="1140" height="424" fill="url(#bg-g)"/>
     <rect width="1140" height="424" rx="20" class="outer-b"/>
 
     <!-- Top Header -->
     <g class="sans">
-      <text x="28" y="41" class="hdr-t">For AI · 一句话，让 Agent 一键部署</text>
-      <text x="394" y="40" class="hdr-s">· 把指令发给本机 Agent 即可跑完安装与试音</text>
+      <text x="28" y="41" class="hdr-t">For AI · 让 Agent 帮你部署</text>
+      <text x="338" y="40" class="hdr-s">发给 Agent，确认方案后自动安装并试音</text>
 
       <g class="p1" transform="translate(876, 16)">
         <rect width="236" height="34" rx="17" class="pill-1"/>
@@ -263,11 +268,11 @@
       </g>
       <g class="p2" transform="translate(836, 16)">
         <rect width="276" height="34" rx="17" class="pill-2"/>
-        <text x="138" y="22" text-anchor="middle" class="pill-2-tx">② Agent 自动体检、复用缓存并安装</text>
+        <text x="138" y="22" text-anchor="middle" class="pill-2-tx">② 先核对用量，确认后安装</text>
       </g>
       <g class="p3" transform="translate(822, 16)">
         <rect width="290" height="34" rx="17" class="pill-3"/>
-        <text x="145" y="22" text-anchor="middle" class="pill-3-tx">③ verify 试音通过 · 本地工作室就绪</text>
+        <text x="145" y="22" text-anchor="middle" class="pill-3-tx">③ 打开工作室，试听第一句 WAV</text>
       </g>
     </g>
 
@@ -315,8 +320,8 @@
       <g transform="translate(14, 138)">
         <g class="s2">
           <rect width="482" height="44" rx="8" class="step-row"/>
-          <text x="12" y="18" class="mono"><tspan class="t-cmd">$ ./voice</tspan> <tspan class="t-arg">plan --json &amp;&amp; doctor --json</tspan></text>
-          <text x="12" y="36" class="sans t-ok">✓ 硬件支持 · 优先只读复用本机缓存 · 预算已确认</text>
+          <text x="12" y="18" class="mono"><tspan class="t-cmd">$ ./voice</tspan> <tspan class="t-arg">plan --json &amp;&amp; ./voice doctor --json</tspan></text>
+          <text x="12" y="36" class="sans t-ok">✓ 已核对设备、缓存和用量 · 你已确认安装配音</text>
         </g>
       </g>
 
@@ -337,16 +342,20 @@
       <g transform="translate(14, 242)">
         <g class="s4">
           <rect width="482" height="44" rx="8" class="step-row-ok"/>
-          <text x="12" y="18" class="mono"><tspan class="t-cmd">$ ./voice</tspan> <tspan class="t-arg">start --json &amp;&amp; verify --voice kimi</tspan></text>
-          <text x="12" y="36" class="mono t-url">✓ 合成验证通过 · first_url: http://127.0.0.1:8765</text>
+          <text x="12" y="18" class="mono"><tspan class="t-cmd">$ ./voice</tspan> <tspan class="t-arg">start --json &amp;&amp; ./voice list --json</tspan></text>
+          <text x="12" y="36" class="mono t-url">$ ./voice verify --voice kimi --bundled --out ~/Hi.wav --json</text>
         </g>
       </g>
 
       <!-- Terminal Footer -->
       <path d="M1 294h508v16a13 13 0 0 1-13 13H14a13 13 0 0 1-13-13Z" class="term-foot"/>
       <line x1="1" y1="294" x2="509" y2="294" class="term-sep"/>
-      <circle cx="18" cy="309" r="3.5" fill="#10b981"/>
-      <text x="29" y="313" class="sans term-foot-tx">全程由你本机 Agent 执行 · 不上传录音，不自动外放</text>
+      <circle cx="18" cy="309" r="3.5" fill="#8ab4f8"/>
+      <g class="sans term-foot-tx">
+        <text x="29" y="313" class="p1">先看下载来源与用量，确认后才安装</text>
+        <text x="29" y="313" class="p2">仅用随附预设试音 · 录音留在本机，不自动外放</text>
+        <text x="29" y="313" class="p3">✓ 按 first_url 打开 · 试听已存为 Hi.wav，不自动外放</text>
+      </g>
     </g>
 
     <!-- CENTER BRIDGE (x=540..584) -->
@@ -371,8 +380,8 @@
             <rect x="29" y="17" width="4" height="18" rx="2" fill="#fff"/>
             <rect x="37" y="22" width="4" height="8" rx="2" fill="#fff"/>
           </g>
-          <text x="242" y="148" text-anchor="middle" class="st-title">你的电脑 · 等待 Agent 接管部署</text>
-          <text x="242" y="176" text-anchor="middle" class="st-sub">发送提示词后，自动完成环境检查、模型下载与本地试音</text>
+          <text x="242" y="148" text-anchor="middle" class="st-title">先看看这台电脑能做什么</text>
+          <text x="242" y="176" text-anchor="middle" class="st-sub">Agent 先说明来源和用量，等你确认后才安装</text>
 
           <g transform="translate(48, 206)">
             <rect width="120" height="32" rx="16" class="st-chip"/>
@@ -390,8 +399,8 @@
 
         <!-- PHASE 2: Live Deployment Checklist -->
         <g class="p2" transform="translate(22, 22)">
-          <text x="4" y="22" class="st-title">本机正在自动部署…</text>
-          <text x="4" y="44" class="st-sub">与左侧终端命令逐项同步执行</text>
+          <text x="4" y="22" class="st-title">先检查，再按你的选择安装</text>
+          <text x="4" y="44" class="st-sub">复用已核验的缓存，录音留在本机</text>
 
           <!-- Checklist Item 1 -->
           <g transform="translate(0, 62)">
@@ -402,7 +411,7 @@
               <path d="M7 12.2l3.4 3.4 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="chk-ok-ic"/>
             </g>
             <text x="52" y="27" class="chk-t">1. 硬件体检与缓存核对</text>
-            <text x="52" y="48" class="chk-s">核对芯片方案与下载量 · 🔒 已有外部缓存只读复用</text>
+            <text x="52" y="48" class="chk-s">说明下载来源、预计用量和磁盘空间</text>
           </g>
 
           <!-- Checklist Item 2 -->
@@ -413,7 +422,7 @@
               <circle cx="12" cy="12" r="11" class="chk-ok-bg"/>
               <path d="M7 12.2l3.4 3.4 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="chk-ok-ic"/>
             </g>
-            <text x="52" y="27" class="chk-t">2. 安装所选语音引擎</text>
+            <text x="52" y="27" class="chk-t">2. 你确认方案后，安装所选组件</text>
             <rect x="52" y="41" width="408" height="10" rx="5" class="r-prog-bg"/>
             <g transform="translate(52, 41)">
               <rect class="r-prog-fill" width="408" height="10" rx="5" fill="url(#prog-g)"/>
@@ -429,7 +438,7 @@
               <path d="M7 12.2l3.4 3.4 6.6-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" class="chk-ok-ic"/>
             </g>
             <text x="52" y="27" class="chk-t">3. 启动服务并试音验收</text>
-            <text x="52" y="48" class="chk-s">监听 127.0.0.1 回环端口 · 用预设音色跑通 verify</text>
+            <text x="52" y="48" class="chk-s">仅用随附哈基米 · 保存一句可试听的 WAV</text>
           </g>
         </g>
 
@@ -444,7 +453,7 @@
           <g transform="translate(116, 9)">
             <rect width="296" height="24" rx="12" class="url-bar"/>
             <circle cx="18" cy="12" r="4" fill="#10b981"/>
-            <text x="156" y="16" text-anchor="middle" class="mono url-tx">http://127.0.0.1:8765</text>
+            <text x="156" y="16" text-anchor="middle" class="mono url-tx">http://127.0.0.1:8794/</text>
           </g>
 
           <!-- Authentic HachiMic Mini Header -->
@@ -503,16 +512,38 @@
             <rect class="swb swb-b" x="409.5" y="24.2" width="6.2" height="7.6" rx="3.1" style="animation-delay:-0.78s"/>
             </g>
 
-            <text x="242" y="132" text-anchor="middle" class="quote-tx">「本地声音工作室已就绪，输入一句就能配音。」</text>
+            <text x="242" y="132" text-anchor="middle" class="quote-tx">「你好，欢迎使用哈基麦！给你的 AI 一个声音。」</text>
           </g>
 
           <!-- Bottom Ready Banner -->
           <g transform="translate(22, 266)">
             <rect width="484" height="40" rx="12" class="done-bar"/>
-            <text x="242" y="25" text-anchor="middle" class="done-tx">✓ 一键部署完成 · 浏览器打开即可配音与 AI 对话</text>
+            <text x="242" y="25" text-anchor="middle" class="done-tx">✓ 工作室已就绪，打开即可配音，也可接入自己的 AI</text>
           </g>
         </g>
       </g>
+    </g>
+  </g>
+  <!-- Same three stages at reading size when embedded on a phone. -->
+  <g class="compact sans" transform="translate(0 2) scale(3)">
+    <rect width="380" height="140" rx="14" fill="url(#bg-g)" stroke="#8596b3" stroke-opacity=".35"/>
+    <text x="16" y="28" class="hdr-t" style="font-size:17px">让 Agent 帮你部署</text>
+    <text x="362" y="27" class="hdr-s" text-anchor="end" style="font-size:13px">确认方案后自动安装</text>
+    <rect x="12" y="41" width="356" height="86" rx="10" class="term-shell"/>
+    <g class="p1">
+      <text x="28" y="75" class="prompt-tx" style="font-size:17px">› 帮我在本机部署 HachiMic</text>
+      <text x="28" y="104" class="t-arg" style="font-size:15px">先看设备、下载量和空间，再选功能</text>
+    </g>
+    <g class="p2">
+      <text x="28" y="75" class="prompt-tx" style="font-size:17px">确认后安装，用随附哈基米试音</text>
+      <g transform="translate(28 96)">
+        <rect width="324" height="7" rx="3.5" class="t-prog-bg"/>
+        <rect width="324" height="7" rx="3.5" class="r-prog-fill" fill="url(#prog-g)"/>
+      </g>
+    </g>
+    <g class="p3">
+      <text x="28" y="75" class="t-ok" style="font-size:17px">✓ 工作室已就绪，试听已保存为 WAV</text>
+      <text x="28" y="104" class="t-arg" style="font-size:15px">打开即可配音，也可接入自己的 AI</text>
     </g>
   </g>
 </svg>

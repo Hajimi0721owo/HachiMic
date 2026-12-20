@@ -46,6 +46,9 @@ def parser():
             sub.add_argument("--yes", action="store_true", help="已确认安装计划")
         if name in {"say", "speak", "verify", "batch"}:
             sub.add_argument("--voice", required=WINDOWS, help="音色 ID，随附哈基米为 kimi，其他音色见 voice list")
+        if name == "verify":
+            sub.add_argument("--bundled", action="store_true", help="只允许随附哈基米，拒绝外部绑定")
+            sub.add_argument("--out", help="保存本次欢迎语 WAV，不覆盖已有文件")
         if name in {"say", "speak", "batch"}:
             sub.add_argument("--speed", type=float, default=1.0)
             sub.add_argument("--seed", type=int)
@@ -70,28 +73,55 @@ def parser():
     return root
 
 
-def show_plan(plan):
+def show_plan(plan, source="huggingface"):
     machine = plan["machine"]
-    print(f"HachiMic · {machine.get('chip', machine['arch'])} · {machine['platform']}")
+    device = machine.get("chip", machine["arch"])
+    if not WINDOWS and machine["supported"]:
+        device = machine.get("chip", "Apple 芯片") + " Mac"
+    print(f"HachiMic · {device}")
     if not machine["supported"]:
-        print("配音需要 Apple 芯片 Mac 或 Windows 11 x64。")
+        print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
+        return
     if WINDOWS:
-        print(f"Windows 预览 · {plan['profile']} · 本地分段合成，速度以实测为准")
-        print(f"依赖包约 {plan['package_bytes'] / 1e6:,.1f} MB，缓存可能减少下载。"
-              "Python、构建及重试流量另计。")
-    else:
-        print("运行环境已安装" if plan["runtime"] else "需先装 Python 依赖，大小视缓存而定，未计入模型下载量")
+        print(f"Windows 预览 · {plan['profile']} · 本地分段合成")
+    elif plan["missing_tools"]:
+        print(f"需补齐 {', '.join(plan['missing_tools'])}，约 {plan['tool_download_bytes']/1e6:.2f} MB"
+              "（已计入合计）。请运行 ./voice setup 查看来源并确认。")
+    print(f"预计下载约 {plan['estimated_download_bytes']/1e9:.2f} GB"
+          f"（模型 {plan['model_download_bytes']/1e6:.1f} MB，依赖约 {plan['package_bytes']/1e6:.1f} MB）。")
+    print(f"建议预留 {plan['recommended_free_bytes']/1e9:.2f} GB，当前可用 {plan['disk_free_bytes']/1e9:.2f} GB。")
+    full = plan.get("options", {}).get("speech_and_dictation")
+    if full and not any(item["optional"] and item["selected"] for item in plan["components"]):
+        print(f"若加装听写（--with-asr）：预计下载约 {full['estimated_download_bytes']/1e9:.2f} GB，"
+              f"建议预留 {full['recommended_free_bytes']/1e9:.2f} GB。")
+    if plan["recommended_free_bytes"] > plan["disk_free_bytes"]:
+        print("当前空间不足，请先释放空间或指定可复用的缓存。")
+    if WINDOWS:
+        print("未计安装工具和 Python 本体。")
+    print("未计重试流量。缓存可能减少下载，续传失败可能增加下载。")
     for item in plan["components"]:
-        state = "已校验" if item["verified"] else "已找到" if item["ready"] else "未安装"
-        required = "已选" if item["selected"] else "可跳过"
-        print(f"{item['label']}（{required}）  {state} · 新增下载 {item['download_bytes']/1e6:,.2f} MB"
-              f" · 预留 {item['extra_disk_bytes']/1e6:,.2f} MB")
-    print("预设可用 · --voice kimi" if plan["kimi"] else "预设不可用，请检查预设文件或旧绑定，也可导入已授权音色")
-    print(f"磁盘可用 {plan['disk_free_bytes'] / 1e9:.2f} GB")
-    if WINDOWS:
-        budget = plan["runtime_reserve_bytes"] + plan["model_disk_bytes"]
-        print(f"所选模型需下载 {plan['model_download_bytes']/1e9:.2f} GB，含环境建议预留 {budget/1e9:.2f} GB。")
-    print(f"安装配音 {COMMAND} install    加装听写 {COMMAND} install --with-asr")
+        state = "已校验" if item["verified"] else "待校验" if item["ready"] else "待准备"
+        if item["selected"]:
+            print(f"  {item['label']} · {state} · 需下载 {item['download_bytes']/1e6:.1f} MB")
+        else:
+            print(f"  {item['label']} · 未选择，本次不下载")
+    if plan["preset_source"] == "external":
+        print("发现旧音色绑定，未读取录音。试音前请确认授权。")
+    elif plan["kimi"]:
+        print("可直接用「预设音色1-哈基米」试音，无需麦克风。")
+    else:
+        print("预设不可用，请核对文件或自行导入已授权音色。")
+    sources = plan.get("sources", {})
+    if sources.get("custom_detected"):
+        names = "、".join(sources.get("custom_env_vars", ()))
+        print(f"检测到自定义下载源环境变量（{names}），未视为默认源；安装前请先核对或清除。")
+    else:
+        tts = "ModelScope" if source == "modelscope" else "Hugging Face"
+        packages = "PyPI、PyTorch" if WINDOWS else "PyPI"
+        print(f"默认依赖源 {packages}，配音模型来自 {tts}，可选听写来自 Hugging Face。")
+    if not WINDOWS:
+        print("Mac 两种方案均含听写依赖，只有选装听写才下载听写模型。")
+    print("声音在本机处理。路径、来源与卸载见 docs/deployment.md。")
 
 
 def welcome():
@@ -109,7 +139,7 @@ def welcome():
         profile = {"": machine["recommended"], "1": "cpu-06", "2": "cuda-17", "3": "cuda-06"}.get(choice)
         if not profile:
             raise StudioError("未选择有效方案。")
-        asr = input("加装听写以自动填写录音原文？也可以手填。[y/N] ").strip().lower() == "y"
+        asr = input("加装听写，自动填写录音原文、支持语音提问？[y/N] ").strip().lower() == "y"
         chosen = models.plan(True, profile, asr)
         show_plan(chosen)
         if input("确认下载并安装所选组件？[y/N] ").strip().lower() != "y":
@@ -176,8 +206,12 @@ def execute(args):
         if WINDOWS and args.yes and not args.profile:
             raise StudioError("确认安装时请明确指定 --profile。")
         chosen = models.plan(True, args.profile, args.with_asr)
+        if not chosen["machine"]["supported"]:
+            raise StudioError("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
         if not args.yes:
-            show_plan(chosen)
+            if args.json:
+                raise StudioError("请先查看 doctor --json，得到明确确认后再用 --yes 安装。")
+            show_plan(chosen, args.source)
             if not sys.stdin.isatty() or input("按指定选项继续安装？[y/N] ").lower() != "y":
                 raise StudioError("未确认安装。")
         models.install(chosen, args.source)
@@ -213,12 +247,15 @@ def execute(args):
             args.text = GREETING
         if not args.text:
             raise StudioError("请输入文字。")
+    if command == "verify" and args.bundled and "kimi" in config():
+        raise StudioError("发现外部绑定，未启动试音。请先与用户确认声音来源。")
     info = client.start()
     if command in {"open", "start"}:
         first = URL + ("/voices?new" if info["tts"] and not info["voices"] else "/")
         if command == "open":
             webbrowser.open(first)
         return dict(url=URL, first_url=first, tts=info["tts"], asr=info["asr"], voices=info["voices"],
+                    preset_source=info.get("preset_source", "unknown"),
                     profile=info.get("profile"), delivery=info.get("delivery"))
     if command == "list":
         return info["voices"]
@@ -237,7 +274,9 @@ def execute(args):
         if not any(item["id"] == args.voice for item in voices):
             raise StudioError(f"请用 {COMMAND} list --json 查看音色，再用 --voice 音色ID 指定已授权的声音。")
     if command == "verify":
-        return client.check(info, args.voice)
+        if args.bundled and (args.voice != "kimi" or info.get("preset_source") != "bundled"):
+            raise StudioError("无法确认随附预设，未试音。请先核对旧绑定或服务版本。")
+        return client.check(info, args.voice, output=args.out, bundled=args.bundled)
     if command in {"say", "speak"}:
         result = generate(args, args.text)
         data = client.audio(result["id"])
@@ -271,13 +310,17 @@ def main():
         root.print_help()
         print(f"\n例子  {COMMAND} plan --json   ·   {COMMAND} open   ·   {COMMAND} list")
         print(f'      {COMMAND} say "你好呀" --voice kimi --out hello.wav')
+        if not WINDOWS:
+            print("Mac 安装引导  ./voice setup   ·   查看来源和用量后确认")
         print("更多帮助  docs/agents.md")
         return
     try:
         result = execute(args)
         if result is None:
             return
-        if not args.json and args.command in {"plan", "doctor", "install"}:
+        if not args.json and args.command == "install":
+            print(f"安装完成。运行 {COMMAND} open 打开工作室，{COMMAND} stop 停止服务。")
+        elif not args.json and args.command in {"plan", "doctor"}:
             show_plan(result)
         elif not args.json and args.command in {"open", "start"}:
             print(f"HachiMic 已启动  {result['first_url']}    帮助  {COMMAND} help")

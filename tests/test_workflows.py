@@ -72,7 +72,7 @@ class PresetChecks(TestCase):
                 check.assert_not_called()
                 info["voices"].append(dict(id="kimi", preset=True))
                 cli.execute(cli.parser().parse_args(["verify"]))
-                check.assert_called_once_with(info, "kimi")
+                check.assert_called_once_with(info, "kimi", output=None, bundled=False)
 
 
 class WorkflowChecks(TestCase):

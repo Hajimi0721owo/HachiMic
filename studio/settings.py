@@ -1,4 +1,5 @@
 """Local paths. Nothing in the checkout is mutable application state."""
+import hmac
 import json
 import os
 import sys
@@ -13,10 +14,11 @@ COMMAND = r".\voice.cmd" if WINDOWS else "./voice"
 # Keep the original data directory so existing voices and history remain available.
 BASE = Path.home() / "Library/Application Support/Voice Studio"
 if WINDOWS:
-    BASE = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "Voice Studio"
+    BASE = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData/Local")) / "Voice Studio"
 elif sys.platform != "darwin":
-    BASE = Path(os.getenv("XDG_DATA_HOME", Path.home() / ".local/share")) / "voice-studio"
-HOME = Path(os.environ.get("VOICE_HOME", BASE)).expanduser().resolve()
+    BASE = Path(os.getenv("XDG_DATA_HOME") or (Path.home() / ".local/share")) / "voice-studio"
+_RAW_HOME = os.environ.get("VOICE_HOME", "").strip()
+HOME = Path(_RAW_HOME if _RAW_HOME else BASE).expanduser().resolve()
 CONFIG = HOME / "settings.json"
 PORT = int(os.environ.get("VOICE_PORT", "8794"))
 ADDRESS = f"127.0.0.1:{PORT}"
@@ -31,10 +33,43 @@ class StudioError(Exception):
     """Safe to show to the caller."""
 
 
-def private_dir(path):
-    if path == ROOT or ROOT in path.parents:
+def instance_proof(key, home, port, peer_port, nonce):
+    """Prove the server owns this data directory on this connection without sending either."""
+    directory = os.path.normcase(str(home.resolve()))
+    message = f"HachiMic/1 {port} {peer_port} {nonce} {directory}".encode()
+    return hmac.digest(key, message, "sha256").hex().encode()
+
+
+def validate_home(path=None):
+    raw_path = Path(HOME if path is None else path).expanduser()
+    target = raw_path.resolve()
+    root = ROOT.resolve()
+    if target == root or root in target.parents:
         raise StudioError("请把 VOICE_HOME 设在源码目录之外。")
-    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if WINDOWS:
+        norm_target = os.path.normcase(str(target)).rstrip("\\/")
+        norm_root = os.path.normcase(str(root)).rstrip("\\/")
+        if norm_target == norm_root or norm_target.startswith(norm_root + os.sep):
+            raise StudioError("请把 VOICE_HOME 设在源码目录之外。")
+    root_exists = root.exists()
+    for probe in (target, raw_path):
+        for candidate in (probe, *probe.parents):
+            try:
+                exists = candidate.exists()
+            except OSError:
+                continue
+            if not exists:
+                continue
+            if not candidate.is_dir():
+                raise StudioError("VOICE_HOME 不能指向普通文件。")
+            if root_exists and os.path.samefile(candidate, root):
+                raise StudioError("请把 VOICE_HOME 设在源码目录之外。")
+    return target
+
+
+def private_dir(path):
+    target = validate_home(path)
+    target.mkdir(mode=0o700, parents=True, exist_ok=True)
     return path
 
 

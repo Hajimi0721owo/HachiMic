@@ -73,8 +73,9 @@ def package_plan(profile, asr):
     sizes = CATALOG["package_bytes"]
     # This is a compressed package budget. uv's shared cache may reduce the actual transfer.
     budget = sum(sizes[key] for key in missing)
-    return dict(ready=not missing, package_bytes=budget, signatures=signatures,
-                reserve_bytes=budget * 3 + (800_000_000 if missing else 0))
+    reserve = CATALOG["windows_runtime"]
+    space = budget * reserve["package_multiplier"] + reserve["base_bytes"] if missing else 0
+    return dict(ready=not missing, package_bytes=budget, signatures=signatures, reserve_bytes=space)
 
 
 def check_device(profile, asr):
@@ -97,6 +98,8 @@ def check_device(profile, asr):
 
 def prepare(profile, asr):
     """Prepare only the chosen backend. Keep the last active profile until all files verify."""
+    from .models import reject_custom_wheel_sources
+    reject_custom_wheel_sources()
     private_dir(HOME)
     uv = HOME / "tools" / "uv.exe"
     if not uv.is_file():

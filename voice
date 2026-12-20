@@ -1,7 +1,26 @@
 #!/bin/sh
 set -eu
-export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
-export PYTHONDONTWRITEBYTECODE=1
 umask 077
 root=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"
+export PYTHONDONTWRITEBYTECODE=1
+if [ "$(/usr/bin/uname -s)" = Darwin ]; then
+    . "$root/mac/tools.sh"
+    find_tools
+    case "${1:-}" in
+        setup) shift; . "$root/mac/setup.sh"; setup "$@"; exit ;;
+        plan|doctor)
+            if [ -z "$launcher" ]; then
+                shift
+                . "$root/mac/setup.sh"
+                cold_plan "$@"
+                exit
+            fi ;;
+    esac
+    if [ -z "$launcher" ]; then
+        echo "请运行 ./voice setup 或双击安装入口，确认后可补齐 Python。" >&2
+        exit 1
+    fi
+    exec "$launcher" -I -B "$root/launcher.py" "$@"
+fi
 exec python3 -I -B "$root/launcher.py" "$@"

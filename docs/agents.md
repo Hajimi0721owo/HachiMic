@@ -2,38 +2,60 @@
 
 ## 先确认能在用户的电脑执行命令
 
-不要把服务器或远程沙箱当成本机。工作室默认监听本地回环端口。分别确认本机终端、麦克风是否可用，以及当前会话能否连续调用工具。
+先看[安装影响与来源](deployment.md)和[静态清单](install-plan.json)。不用运行项目就能解释功能和估算冷下载量。没有本机权限时只给本机步骤，不把远程沙箱的检查说成用户的设备结果。优先复用已有项目，旧的 `voice-studio` 目录仍可用，不覆盖或移动用户文件。
 
-优先复用已下载的 HachiMic 仓库，原有的 `voice-studio` 目录可继续使用，无需移动用户数据。尚未下载时，克隆到独立目录，不要覆盖用户已有项目。进入源码根目录后再执行安装命令。
+## 先把选择说清楚
 
-## 两个平台都要确认
+1. 核对当前平台、源码来源、必要工具和可读缓存。`VOICE_HOME` 必须设在源码目录之外（预检在报价前会直接拦截指向仓库根或子目录的路径，含不存在的子目录与符号链接）。若用户不允许执行脚本，只读文档，不运行预检。安装 uv、解释器、依赖或下载任何模型前，先说明用途、来源和预计用量，等用户明确确认。不要索取登录信息或执行未知工具。
+2. 允许本机只读预检时，按下表运行**一条** `doctor --json`（仅快速看文件大小、跳过 SHA-256 时可用 `plan --json`；现有 `--with-asr` 单档字段仍保留兼容）。单次调用只读校验一遍，即在 `options.speech` 和 `options.speech_and_dictation` 中同时返回两档的 `estimated_download_bytes` 与 `recommended_free_bytes`，并附带 `disk_free_bytes`、`cache_verified` 和脱敏 `sources`。不要将模型小计报成全部下载量。`cache_verified=false` 或未运行预检时注明“无缓存估算”，并说明预估用量非流量上限。若 `sources.custom_detected=true`，明确提示检测到自定义下载源环境变量（切勿输出自定义 URL、令牌或用户路径），须由用户先核对或清除，绝不能当默认源直接批准。
+3. 常规读文档与短预检尽量静默合并，不逐条播报读文件，遇到耗时或风险再简短说明。常规第一次答复连数字与英文约 160–200 个可见字符，用空行和两行项目符号清楚列出「配音和声音复刻」「再加听写和语音提问」两档的预计下载与建议预留（注明估算非上限，避免两大段或额外技术说明）。同时写清是否支持、免费本地配音与实际可用空间，说明默认来源与装进独立环境（缺工具、有自定义源或空间不足时据实点明，不凭空承诺），说明确认后启动并用随附哈基米保存试听、语音留本机、不开麦不外放、对话另接 Agent。附上可点的[本地清单](install-plan.json)链接（不作为回复口令），最后用自然问句收尾，不要求固定口令或特定格式；技术细节按需展开。由用户本地 Agent 按上下文识别自然语言中的明确安装意图和已确认方案（例如已获知方案、来源与用量后说「就装配音吧」「听写也一起装上」），无需特定词或数字；只问功能、模糊偏好、还没选清或只想看明细不能视为确认，不靠默认选中，缺一项只追问那一项，别重复整页。
+4. 用户明确确认后，将已确认方案转成既有 CLI 参数（如是否带 `--with-asr`、预设 `--profile` 或 `--tools`），绝不把用户文字直接拼进命令，并连续做完以下步骤。缓存变化导致新增下载、换源、额外工具或权限超出范围时，先说明变化再询问。普通 `install` 与 `setup` 一样会拦截未知 WHEEL/Python 自定义源，不要绕过检查或自动改用镜像。已有工作室正在使用时，先交付它的状态，未经许可不停止或修改它。预检发现旧绑定时，启动前先确认授权。
 
-- **下载预算**　`plan` 和 `doctor` 的 `model_download_bytes` 只统计当前选中的模型。用户选装听写后，给两条命令都加上 `--with-asr` 重新预检。与用户确认更新后的预算，再用相同选项安装。
-- **下载源**　Mac 自动安装 Qwen3-TTS 1.7B。Windows 按 `--profile` 选择模型，`cpu-06` 和 `cuda-06` 使用 0.6B，`cuda-17` 使用 1.7B。访问 Hugging Face 慢时，可在 `install` 命令后加 `--source modelscope`，从 ModelScope 下载配音模型。听写模型仍从 Hugging Face 下载。
-- **音色来源**　新安装的 `kimi` 对应「预设音色1-哈基米」。旧安装可能绑定外部预设，单凭 `list --json` 返回的 `preset=true` 无法确认是随附录音。发现旧绑定或来源不明时，先向用户确认，确认前不要用它运行 `verify` 或合成语音。
+| 本机条件 | 入口与选项 |
+| --- | --- |
+| Apple 芯片 Mac | `./voice doctor --json`，MLX 1.7B。无开发环境也可预检，`cache_verified=false` 时缓存尚未核验。一次读取 `options` 两档预算与 `sources`；如有 `missing_tools`，点明对应的[来源与用量](deployment.md#mac-缺少工具时)，合计已含 `tool_download_bytes`，不要重复相加。 |
+| Windows 11 x64 预览 | `.\voice.cmd doctor --json`（可带 `--profile cpu-06`、`cuda-06` 或 `cuda-17`，无 Python 也能预检）。普通电脑优先 `cpu-06`，兼容 NVIDIA 优先 `cuda-06`，大显存按需选 `cuda-17`。一次返回该方案下配音与加听写两档预算及 `sources`，详见 [Windows 指南](windows.md)。 |
 
-## Windows 11 x64 预览
+如果预检显示运行环境和所选模型已就绪，可在用户同意后直接启动验证，无需重复安装。Mac 两档使用同一套 Python 包，听写选项增加模型。Windows 两档的依赖也不同，首次可能另需 uv 和 Python（见 `sources.tools`）。`check --install-runtime` 会安装软件，不能当作普通预检。只读复用自定义缓存可设置 `VOICE_TTS_DIR`、`VOICE_ASR_DIR`、`HF_HOME`、`HF_HUB_CACHE` 或 `MODELSCOPE_CACHE`。`bind` 会写设置，不要在预检时擅自运行。
 
-1. **环境预检**　按 [Windows 指南](windows.md) 运行 `.\voice.cmd plan --json`。下文的 `./voice` 在 Windows 上换成 `.\voice.cmd`。`check --json` 只读，`check --install-runtime` 会安装依赖，须另获同意。
-2. **选择组件**　为 `--profile` 选择 `cpu-06`、`cuda-06` 或 `cuda-17`。按所选方案运行 `plan --json` 和 `doctor --json`。选装听写后，带上 `--with-asr` 重新核算。
-3. **安装启动**　`install` 必须带上预检时的 `--profile` 和听写选项。用户确认后才加 `--yes`，需要换源时加 `--source modelscope`。装好后运行 `.\voice.cmd start --json`，把 `first_url` 发给用户。
-4. **合成验证**　用 `--voice` 为每条合成命令指定已授权的音色 ID。先用 `list --json` 核对名称和 ID，确认来源后再运行 `verify`。
+### 对话示例
 
-   动态文稿或回答用 `--text-file` 传文件，或用 `--text-file -` 从进程标准输入读取 UTF-8，不要拼接到 shell 命令。
-5. **加速检查**　兼容的 `cuda-06` 自动加速。首次合成后运行 `.\voice.cmd status --json`，分别检查 `cuda_graph` 和 `main_graph` 是否为 `active`。
+以下假设本机为 Apple 芯片 Mac，uv 和 Python 3.12 已就绪，未发现缓存。请按实查情况替换数字、缺工具/自定义源/空间不足提示及当前会话可点的清单链接，常规情况连数字与英文控制在约 160–200 个可见字符；用户问明细时按需展开，未选清时只追问缺项。
 
-   默认按段返回音频。网页[流式试听](windows.md#加速与流式试听)由用户主动开启。`cuda_preview` 仅表示可以尝试，实际交付看任务的 `delivery`。停播和取消计算是两个操作。
+> 这台 M5 Mac 支持免费本地配音，可用空间 40.0 GB（以下估算非上限）：
+>
+> - 配音和声音复刻：下载约 4.70 GB，建议预留 8.30 GB
+> - 再加听写和语音提问：下载约 4.94 GB，建议预留 8.54 GB
+>
+> 确认后按[清单](install-plan.json)从 PyPI、Hugging Face 装入独立环境，启动并用随附哈基米保存试听。语音留本机，不开麦不外放，对话另接 Agent。
+>
+> 要我现在装配音和复刻，还是把听写也一起装上？
 
-## Mac 安装步骤
+## 从一次确认到第一句
 
-1. 运行 `./voice plan --json`，再运行 `./voice doctor --json` 复核权重。若文件存在而未通过校验，使用后者估算。当前需要 Apple Silicon。若环境无法读取硬件信息，明确表示未知。
-2. 解释 `components` 中各组件的用途、`download_bytes` 和 `extra_disk_bytes`。只配音选 `tts`，听写或语音提问另选 `asr`，带 `--with-asr` 重跑预检。本机合成无需按次调用云服务，Python 环境、缓存和重试流量另算。
-3. 用户已有自定义目录时，使用 `./voice bind tts "目录"`、`./voice bind asr "目录"`。外部资源只读复用，不要删除或移动原件。不要把私人路径、用户参考音或授权材料写进公开文档。
-4. 核对[模型条款](sources.md)，让用户确认预算。更新已有服务时，等任务结束后再停止服务。运行 `./voice install --yes --json`，选装听写时保留 `--with-asr`，换源时加 `--source modelscope`。
-5. 运行 `./voice start --json`，把 `first_url` 发给用户。用 `./voice list --json` 核实 `kimi`，旧绑定先询问用户。确认后按用户意愿运行 `./voice verify --voice kimi --json`。
+Mac 缺工具时用下面的对应命令**替换**安装步骤。只在用户同时同意这些工具、所选功能和用量后执行。若工具清单变化，请重新预检。只需配音时不加听写参数，选听写时另加 `--with-asr`。
 
-   可用 `./voice say --voice kimi --seed 13 --json` 生成欢迎语，不自动外放。要创建新音色，给出工作室地址加 `/voices?new`，等待用户授权、试听、保存并指定音色 ID。
-6. 向用户交付实际 URL、可用功能、还需授权的能力、当前 AI 能否接入、`./voice help` 和停止方式。只有 `verify` 通过才能说已完成合成验收。
+| `missing_tools` | 经确认的安装命令 |
+| --- | --- |
+| `["python","uv"]` | `./voice setup --tools python,uv --yes --json` |
+| `["python"]` | `./voice setup --tools python --yes --json` |
+| `["uv"]` | `./voice setup --tools uv --yes --json` |
+
+`setup` 默认从 Hugging Face 获取模型，遇到自定义来源时先核实。没有 Python 时，初次预检使用系统工具做无缓存估算，工具就绪后会再次核验。若用户只同意查看明细，请停在预检。
+
+以下为工具已就绪的 Mac 基础配音示例。Windows 替换入口，给安装命令加预检时的 `--profile`。选听写时安装也带 `--with-asr`。确认使用 ModelScope 后才给安装命令加 `--source modelscope`，该选项只改变配音模型来源。
+
+```sh
+./voice install --yes --json
+./voice start --json
+./voice list --json
+```
+
+- `--yes` 仅用于已获得确认的安装。每步检查退出码。中断后保留临时文件，复查同一方案再重试。只在明确提示基础配置已保存时，才可在听写失败后尝试启动并单独验证配音。不要宣称全部安装成功。
+- 遇到实例冲突，先按[端口和运行标记说明](deployment.md#端口冲突或异常退出)排查，不要换到另一个工作室试音。先给出 `start` 返回的 `first_url`，再核对 `tts`、`asr`、`preset_source` 和音色表。只在来源是 `bundled`、ID 为 `kimi`、名称为「预设音色1-哈基米」时自动试音。旧绑定的 `preset=true` 并不能证明来源。未知时停下询问，不自动换声，不去掉保护参数重试。
+- 运行 `./voice verify --voice kimi --bundled --out "试听文件的绝对路径.wav" --json`。替换为本机用户可打开、尚未占用的路径，放在源码外。交付返回的 `file`，不要上传或自动播放。未获准保存文件时省略 `--out`，只能说明完成内存验证。要用自己的声音，给出工作室地址加 `/voices?new`，由用户自行授权。
+- `synthesis=true` 说明合成通过。保存了 WAV 时，另看 `asr_check`。`failed` 表示听写未通过，先交付已合成的音频和恢复办法。`not_tested` 不代表听写可用。实际收音、外放和听感留给用户判断。Windows 加速还需在首次合成后检查 `status --json` 的 `cuda_graph` 与 `main_graph`，交付方式看 `delivery`。动态文稿用 `--text-file` 或 UTF-8 标准输入。
+- 给出打开和停止命令（`open`、`stop`）及[卸载与数据保留](deployment.md#下次打开停止和卸载)。说明 AI 对话需要能持续运行本机工具的 Agent，安装不含聊天大模型。交付完成后才可按 [AGENTS.md](../AGENTS.md) 单独邀请 Star，与安装确认完全分开。
 
 ## 让当前会话开口
 

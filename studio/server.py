@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 from .service import Studio
-from .settings import ADDRESS, HOME, PORT, URL, WEB, WINDOWS, StudioError, save_file
+from .settings import ADDRESS, HOME, PORT, URL, WEB, WINDOWS, StudioError, instance_proof, private_dir
 
 TOKEN = HOME / "control"
 MAX_BODY = 8 * 1024 * 1024
@@ -25,9 +25,15 @@ TYPES = {".js": "text/javascript", ".html": "text/html; charset=utf-8", ".css": 
 class LocalServer(ThreadingHTTPServer):
     allow_reuse_address = not WINDOWS
 
-    def __init__(self):
-        super().__init__(("127.0.0.1", PORT), Handler)
-        self.studio = Studio()
+    def __init__(self, *, defer_listen=False):
+        super().__init__(("127.0.0.1", PORT), Handler, bind_and_activate=False)
+        try:
+            self.server_bind()
+            if not defer_listen:
+                self.server_activate()
+        except OSError:
+            self.server_close()
+            raise
         self.token = secrets.token_hex(32)
         self.slots = threading.BoundedSemaphore(24)
         self.exports = threading.BoundedSemaphore(1)
@@ -114,6 +120,16 @@ class Handler(BaseHTTPRequestHandler):
     def fetch(self):
         path = urlsplit(self.path).path
         studio = self.server.studio
+        if path == "/api/instance":
+            nonce = self.headers.get("X-Voice-Challenge", "")
+            if len(nonce) != 64 or any(char not in "0123456789abcdef" for char in nonce):
+                return self.send_error(400)
+            proof = instance_proof(self.server.token.encode(), HOME, self.server.server_port,
+                                   self.client_address[1], nonce)
+            # Only this short challenge needs a persistent connection.
+            self.protocol_version = "HTTP/1.1"
+            self.close_connection = False
+            return self.send_data(proof, "text/plain")
         if path == "/api/status":
             return self.send_data(studio.status())
         if path.startswith("/api/audio/"):
@@ -168,13 +184,23 @@ class Handler(BaseHTTPRequestHandler):
 
 def run():
     os.umask(0o077)
-    with LocalServer() as server:
-        save_file(TOKEN, server.token.encode())
-        signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
-        print(f"HachiMic 哈基麦 · {URL}", flush=True)
+    private_dir(HOME)
+    with LocalServer(defer_listen=True) as server:
         try:
+            marker = TOKEN.open("x", encoding="ascii")
+        except FileExistsError:
+            raise StudioError("此目录已有工作室运行标记。请核对 VOICE_HOME 和 VOICE_PORT。") from None
+        try:
+            with marker:
+                marker.write(server.token)
+            # Model verification may take a while. Reserve the port without accepting probes.
+            server.studio = Studio()
+            server.server_activate()
+            signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+            print(f"HachiMic 哈基麦 · {URL}", flush=True)
             server.serve_forever(poll_interval=0.25)
         except KeyboardInterrupt:
             pass
         finally:
-            TOKEN.unlink(missing_ok=True)
+            if TOKEN.is_file() and TOKEN.read_text(encoding="ascii") == server.token:
+                TOKEN.unlink()

@@ -1,0 +1,190 @@
+{
+  "scope": "Cold estimates, before package caches. Excludes source, uv, Python and retries.",
+  "guide": "docs/deployment.md",
+  "catalog": "studio/catalog.json",
+  "model_files_sizes_and_sha256": "studio/models.json",
+  "profiles": {
+    "apple-silicon": {
+      "speech": {
+        "models": [
+          "tts"
+        ],
+        "model_bytes": 4544170288,
+        "dependency_files": [
+          "requirements.txt",
+          "constraints-mac.txt"
+        ],
+        "pinned_versions": 50,
+        "estimated_package_bytes": 155000000,
+        "estimated_download_bytes": 4699170288,
+        "recommended_free_bytes": 8300170288
+      },
+      "speech_and_dictation": {
+        "models": [
+          "tts",
+          "asr"
+        ],
+        "model_bytes": 4783720023,
+        "dependency_files": [
+          "requirements.txt",
+          "constraints-mac.txt"
+        ],
+        "pinned_versions": 50,
+        "estimated_package_bytes": 155000000,
+        "estimated_download_bytes": 4938720023,
+        "recommended_free_bytes": 8539720023
+      }
+    },
+    "cpu-06": {
+      "speech": {
+        "models": [
+          "tts06"
+        ],
+        "model_bytes": 2516100816,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cpu.txt"
+        ],
+        "pinned_versions": 90,
+        "estimated_package_bytes": 331058420,
+        "estimated_download_bytes": 2847159236,
+        "recommended_free_bytes": 4565276076
+      },
+      "speech_and_dictation": {
+        "models": [
+          "tts06",
+          "asr"
+        ],
+        "model_bytes": 2755650551,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cpu.txt",
+          "windows/asr.txt"
+        ],
+        "pinned_versions": 92,
+        "estimated_package_bytes": 350709566,
+        "estimated_download_bytes": 3106360117,
+        "recommended_free_bytes": 4863779249
+      }
+    },
+    "cuda-17": {
+      "speech": {
+        "models": [
+          "tts"
+        ],
+        "model_bytes": 4544170288,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cu128.txt"
+        ],
+        "pinned_versions": 90,
+        "estimated_package_bytes": 3086275527,
+        "estimated_download_bytes": 7630445815,
+        "recommended_free_bytes": 14858996869
+      },
+      "speech_and_dictation": {
+        "models": [
+          "tts",
+          "asr"
+        ],
+        "model_bytes": 4783720023,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cu128.txt",
+          "windows/asr.txt"
+        ],
+        "pinned_versions": 92,
+        "estimated_package_bytes": 3105926673,
+        "estimated_download_bytes": 7889646696,
+        "recommended_free_bytes": 15157500042
+      }
+    },
+    "cuda-06": {
+      "speech": {
+        "models": [
+          "tts06"
+        ],
+        "model_bytes": 2516100816,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cu128.txt"
+        ],
+        "pinned_versions": 90,
+        "estimated_package_bytes": 3086275527,
+        "estimated_download_bytes": 5602376343,
+        "recommended_free_bytes": 12830927397
+      },
+      "speech_and_dictation": {
+        "models": [
+          "tts06",
+          "asr"
+        ],
+        "model_bytes": 2755650551,
+        "dependency_files": [
+          "windows/common.txt",
+          "windows/cu128.txt",
+          "windows/asr.txt"
+        ],
+        "pinned_versions": 92,
+        "estimated_package_bytes": 3105926673,
+        "estimated_download_bytes": 5861577224,
+        "recommended_free_bytes": 13129430570
+      }
+    }
+  },
+  "sources": {
+    "mac_tools_if_missing": {
+      "python": {
+        "version": "3.12.16",
+        "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-aarch64-apple-darwin-install_only.tar.gz",
+        "size": 22885300,
+        "sha256": "8f49cf65aeaf5f9e412ba809c8fd298bdd062e51995dcbe68fc566d70495ead4",
+        "reserve_bytes": 200000000
+      },
+      "uv": {
+        "version": "0.11.26",
+        "url": "https://files.pythonhosted.org/packages/7b/5e/cf7b94ed3b1932c2a62573dcd388ad6c1da5c52111cd71ab7f20faa4a0aa/uv-0.11.26-py3-none-macosx_11_0_arm64.whl",
+        "size": 22949576,
+        "sha256": "7b6d078d2ce83897884c2330c0676f27be4bf3d223fb2a409460f579fb5f0a98",
+        "reserve_bytes": 100000000
+      }
+    },
+    "python": "https://github.com/astral-sh/python-build-standalone",
+    "uv_windows_if_missing": {
+      "version": "0.11.26",
+      "url": "https://files.pythonhosted.org/packages/d0/13/9c588226d5b478328d739e654944430719f3ffe8999d6a24d425ec9664ab/uv-0.11.26-py3-none-win_amd64.whl",
+      "size": 26909320,
+      "sha256": "d95567e9470dc48ff03265f420c3c6973f6437f18a79d5e00b6eb4b2d9379907"
+    },
+    "python_packages": "https://pypi.org/simple/",
+    "windows_torch": "https://download.pytorch.org/whl/",
+    "models": "https://huggingface.co/{repo}/resolve/{revision}/{file}",
+    "optional_tts_only": "https://www.modelscope.cn/models/{repo}/resolve/master/{file}"
+  },
+  "data": {
+    "override": "VOICE_HOME",
+    "mac": "~/Library/Application Support/Voice Studio",
+    "windows": "%LOCALAPPDATA%\\Voice Studio",
+    "keep": [
+      "settings.json",
+      "preset.local.json",
+      "voices/",
+      "takes/"
+    ],
+    "read_only_models": [
+      "VOICE_TTS_DIR",
+      "VOICE_ASR_DIR",
+      "Hugging Face",
+      "ModelScope"
+    ],
+    "listen": "127.0.0.1:8794 (VOICE_PORT)"
+  },
+  "installation": {
+    "needs_user_confirmation": true,
+    "requires_admin": false,
+    "requires_microphone": false,
+    "requires_github_account": false,
+    "uploads_voice": false,
+    "remove": "Stop service. Preserve user data and external caches. See docs/deployment.md."
+  }
+}

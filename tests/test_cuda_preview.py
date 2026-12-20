@@ -15,6 +15,7 @@ class PreviewChecks(TestCase):
     def setUp(self):
         self.app = service.Studio.__new__(service.Studio)
         self.app.profile = "cuda-06"
+        self.app.preset_source = "missing"
         self.app.library = Mock()
         self.app.library.listing.return_value = []
         self.app.library.get.return_value = SimpleNamespace(temporary=False, name="test")

@@ -1,61 +1,95 @@
 """Local CLI client. Never route private audio or control headers through a proxy."""
 import base64
+import hmac
+from http.client import HTTPConnection, HTTPException
 import json
+from pathlib import Path
+import secrets
 import subprocess
 import sys
 import time
-from pathlib import Path
-from urllib.error import HTTPError, URLError
-from urllib.request import (
-    HTTPDefaultErrorHandler, HTTPErrorProcessor, HTTPHandler, HTTPRedirectHandler,
-    OpenerDirector, Request, UnknownHandler,
-)
 
-from .settings import COMMAND, HOME, ROOT, URL, WINDOWS, StudioError, private_dir, runtime_path
+from .settings import (COMMAND, HOME, PORT, ROOT, WINDOWS, StudioError,
+                       instance_proof, private_dir, runtime_path, validate_home)
+
+CONFLICT = (f"无法确认端口 {PORT} 上的服务属于当前工作室。请核对 VOICE_HOME 和 VOICE_PORT。"
+            "保留其他服务时，为新目录选择空闲端口。旧版请用原入口管理。")
 
 
-class LocalOnly(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        raise StudioError("本地服务不应重定向，请核对端口。")
+class NotRunning(StudioError):
+    pass
 
 
-def local_opener():
-    # URL is fixed to http://127.0.0.1. Install only HTTP and error handlers.
-    # build_opener also initializes an unused TLS context at every poll on 3.12.
-    opener = OpenerDirector()
-    for handler in (UnknownHandler, HTTPHandler, HTTPDefaultErrorHandler, LocalOnly, HTTPErrorProcessor):
-        opener.add_handler(handler())
-    return opener
+class Pending(StudioError):
+    pass
+
+
+def verify_instance(connection):
+    # No path, control secret or user data in this probe. Bind proof to this TCP connection.
+    try:
+        key = (HOME / "control").read_bytes()
+        if len(key) != 64 or len(bytes.fromhex(key.decode("ascii"))) != 32:
+            raise StudioError(CONFLICT)
+        nonce = secrets.token_hex(32)
+        local_port = connection.sock.getsockname()[1]
+        connection.request("GET", "/api/instance",
+                           headers={"X-Voice-Studio": "1", "X-Voice-Challenge": nonce})
+        reply = connection.getresponse()
+        if reply.status != 200 or reply.will_close or reply.length != 64:
+            raise StudioError(CONFLICT)
+        expected = instance_proof(key, HOME, PORT, local_port, nonce)
+        if not hmac.compare_digest(reply.read(), expected):
+            raise StudioError(CONFLICT)
+        return key.decode("ascii")
+    except TimeoutError:
+        raise Pending("端口暂未响应。若工作室还在启动，请稍后重试。") from None
+    except (ValueError, OSError, HTTPException):
+        raise StudioError(CONFLICT) from None
 
 
 def request(route, data=None, binary=False):
-    headers = {"X-Voice-Studio": "1", "Content-Type": "application/json"}
-    if route in {"shutdown", "listen", "reply"}:
-        headers["X-Voice-Control"] = (HOME / "control").read_text(encoding="ascii")
-    body = json.dumps(data).encode() if data is not None else None
-    req = Request(URL + "/api/" + route, data=body, headers=headers)
+    validate_home(HOME)
+    # Direct loopback, no environment proxies, redirects or automatic reconnect after proof.
+    connection = HTTPConnection("127.0.0.1", PORT, timeout=4)
+    connection.auto_open = False
     try:
-        with local_opener().open(req, timeout=90) as reply:
+        try:
+            connection.connect()
+        except TimeoutError:
+            raise Pending("端口未响应，请等待启动或核对原端口，异常退出时见 docs/deployment.md。") from None
+        except ConnectionRefusedError:
+            raise NotRunning(f"工作室尚未启动，请先运行 {COMMAND} start。") from None
+        control = verify_instance(connection)
+        connection.sock.settimeout(90)
+        headers = {"X-Voice-Studio": "1", "Content-Type": "application/json", "Connection": "close"}
+        if route in {"shutdown", "listen", "reply"}:
+            headers["X-Voice-Control"] = control
+        body = json.dumps(data).encode() if data is not None else None
+        connection.request("POST" if body else "GET", "/api/" + route, body=body, headers=headers)
+        with connection.getresponse() as reply:
+            if reply.status != 200:
+                if reply.status >= 400 and reply.headers.get_content_type() == "application/json":
+                    raise StudioError(json.load(reply)["error"])
+                raise StudioError(f"服务请求失败 ({reply.status})。")
             if binary:
                 return reply.read()
-            return json.load(reply)
-    except HTTPError as error:
-        if error.headers.get_content_type() == "application/json":
-            raise StudioError(json.load(error)["error"]) from None
-        raise StudioError(f"服务请求失败 ({error.code})。") from None
-    except URLError:
-        raise StudioError(f"工作室尚未启动，请先运行 {COMMAND} start。") from None
+            result = json.load(reply)
+            if route == "status" and (not isinstance(result, dict) or result.get("app") != "voice-studio"):
+                raise StudioError(CONFLICT)
+            return result
+    except (OSError, HTTPException, ValueError, KeyError, TypeError):
+        raise StudioError("工作室连接异常，已中止请求。请核对端口和服务状态。") from None
+    finally:
+        connection.close()
 
 
 def start():
     try:
-        info = request("status")
-    except StudioError:
-        info = {}
-    if info.get("app") == "voice-studio":
-        if WINDOWS and not (HOME / "control").is_file():
-            raise StudioError("端口已被另一个工作室使用，请选择其他 VOICE_PORT。")
-        return info
+        return request("status")
+    except NotRunning:
+        if (HOME / "control").exists():
+            raise StudioError("目录已有运行标记。若正在启动，请稍后重试。先核对原端口，"
+                              "异常退出时按 docs/deployment.md 恢复，不要直接删除标记。")
     runtime = runtime_path()
     if not runtime.is_file():
         raise StudioError(f"请先执行 {COMMAND} plan 和 {COMMAND} install。")
@@ -81,31 +115,33 @@ def start():
             remind_at += 25
         time.sleep(0.2)
         try:
-            info = request("status")
-            if info.get("app") == "voice-studio":
-                return info
-        except StudioError:
+            return request("status")
+        except (NotRunning, Pending):
             continue
     raise StudioError(f"服务未能启动，请查看应用目录中的 studio.log 或运行 {COMMAND} serve。")
 
 
 def stop():
+    validate_home(HOME)
     control = HOME / "control"
-    if control.exists():
-        request("shutdown", {})
-        for _ in range(100):
-            if not control.exists():
-                break
-            time.sleep(0.05)
-        else:
-            raise StudioError(f"服务正在退出，请稍后运行 {COMMAND} status。")
-    return {"stopped": True}
+    if not control.exists():
+        try:
+            request("status")
+        except NotRunning:
+            return {"stopped": True}
+        raise StudioError(CONFLICT)
+    request("shutdown", {})
+    for _ in range(100):
+        if not control.exists():
+            return {"stopped": True}
+        time.sleep(0.05)
+    raise StudioError(f"服务正在退出，请稍后运行 {COMMAND} status。")
 
 
-def render(payload, timeout=None):
+def render(payload, timeout=None, *, bundled=False):
     if timeout is None:
         timeout = 900 if WINDOWS else 300
-    job = request("render", payload)
+    job = request("render-bundled" if bundled else "render", payload)
     deadline = time.monotonic() + timeout
     try:
         while time.monotonic() < deadline:
@@ -140,27 +176,38 @@ def write_new(file, content):
     return str(path)
 
 
-def check(info, voice):
+def check(info, voice, *, output=None, bundled=False):
     from .settings import GREETING
     import io
     import wave
     from array import array
     import math
 
-    result = render(dict(text=GREETING, voice=voice, seed=13, temporary=True))
+    result = render(dict(text=GREETING, voice=voice, seed=13, temporary=True), bundled=bundled)
     sound = audio(result["id"])
     with wave.open(io.BytesIO(sound)) as reader:
         pcm = array("h", reader.readframes(reader.getnframes()))
         level = math.sqrt(sum(value ** 2 for value in pcm) / max(1, len(pcm))) / 32768
         if reader.getframerate() != 24000 or level < 0.005 or not 1 < result["duration"] < 20:
             raise StudioError("实测音量或时长异常，请重新检查模型。")
-    heard = transcribe(sound)["text"] if info["asr"] else None
-    if info["asr"] and (not heard or "欢迎" not in heard):
-        raise StudioError("合成完成，但听写未通过，请试听后核实。")
-    return dict(synthesis=True, seconds=result["duration"], first_ms=result["first_ms"],
-                playable_ms=result.get("playable_ms"),
-                infer_ms=result["infer_ms"], rms=round(level, 4), transcript=heard,
-                speaker="未测试", microphone="未测试")
+    report = dict(synthesis=True, seconds=result["duration"], first_ms=result["first_ms"],
+                  playable_ms=result.get("playable_ms"), infer_ms=result["infer_ms"],
+                  rms=round(level, 4), transcript=None, asr_check="not_tested",
+                  speaker="未测试", microphone="未测试")
+    if output:
+        report["file"] = str(Path(write_new(output, sound)).resolve())
+    if info["asr"]:
+        try:
+            report["transcript"] = transcribe(sound)["text"]
+            if "欢迎" not in (report["transcript"] or ""):
+                raise StudioError("听写未识别欢迎语。")
+            report["asr_check"] = "passed"
+        except (StudioError, OSError) as error:
+            if not output:
+                raise StudioError("合成完成，但听写未通过，请试听后核实。") from error
+            report["asr_check"] = "failed"
+            report["warning"] = "欢迎语已保存，但听写未通过。可先用文字配音。"
+    return report
 
 
 def bridge(args):
