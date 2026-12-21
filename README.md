@@ -9,6 +9,10 @@
 
 <h3 align="center">哈基麦 · 你的本地声音工作室</h3>
 
+<p align="center">
+  <strong>中文</strong> | <a href="README_EN.md">English</a>
+</p>
+
 <p align="center">在网页里复刻音色、逐句配音，也可以让你的 Agent 通过命令行生成语音、开口回答。</p>
 
 <p align="center">
