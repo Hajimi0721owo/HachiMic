@@ -201,3 +201,38 @@ esac""")
         finally:
             self.env.pop("PIP_INDEX_URL", None)
             self.env.pop("HF_ENDPOINT", None)
+
+    def test_default_home_legacy_detection_and_path_notice(self):
+        fake_user = self.base.parent / "用户 目录"
+        support = fake_user / "Library/Application Support"
+        current = support / "HachiMic"
+        legacy = support / "Voice Studio"
+        fake_user.mkdir()
+        self.env["HOME"] = str(fake_user)
+        self.env.pop("VOICE_HOME", None)
+
+        def assert_prompt(expected):
+            result = self.invoke(entry="安装声音工作室.command", answer="q\n\n")
+            self.assertIn("已取消", result.stderr)
+            self.assertIn(str(expected), result.stdout)
+            self.assertIn("不会卸载", result.stdout)
+            self.assertFalse((fake_user / "log").exists())
+
+        assert_prompt(current)
+        self.assertFalse(current.exists())
+        legacy.mkdir(parents=True)
+        (legacy / "settings.json").write_text('{"profile":"other"}')
+        assert_prompt(current)
+        current.mkdir()
+        (legacy / "settings.json").write_text('{"tts":"/model"}')
+        assert_prompt(legacy)
+        (legacy / "settings.json").unlink()
+        (legacy / "voices").mkdir()
+        (legacy / "takes").mkdir()
+        assert_prompt(legacy)
+        self.env["VOICE_HOME"] = "~/HachiMicCustom/data"
+        assert_prompt(fake_user / "HachiMicCustom/data")
+        self.assertFalse((fake_user / "HachiMicCustom").exists())
+        report = self.invoke("doctor", "--json")
+        self.assertEqual(report.returncode, 0, report.stderr)
+        self.assertNotIn(str(fake_user), report.stdout)

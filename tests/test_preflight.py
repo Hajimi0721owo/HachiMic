@@ -32,6 +32,7 @@ class PreflightOptimizationChecks(TestCase):
             stack.enter_context(patch.object(mod, "CONFIG", self.home / "settings.json"))
             stack.enter_context(patch.object(mod, "WINDOWS", False))
         stack.enter_context(patch.object(cli, "WINDOWS", False))
+        stack.enter_context(patch.object(cli, "HOME", self.home))
         stack.enter_context(patch.object(diagnostics, "WINDOWS", False))
         stack.enter_context(patch.object(Path, "home", return_value=self.fake_user))
         clean_env = {
@@ -408,8 +409,12 @@ class PreflightOptimizationChecks(TestCase):
         for token in (
             *models.CUSTOM_WHEEL_VARS, *models.CUSTOM_MODEL_VARS,
             "MODELSCOPE_CACHE", "Replace('.', '___')", "speech_and_dictation", "custom_review_required",
+            "Test-LegacyVoiceHome", "$voiceHome",
         ):
             self.assertIn(token, preflight)
+        self.assertIn(":pick_home", cmd_texts["voice.cmd"])
+        self.assertIn("HachiMic", cmd_texts["voice.cmd"])
+        self.assertIn("Voice Studio", cmd_texts["voice.cmd"])
         self.assertIn("custom-source", ps_texts["bootstrap.ps1"])
 
         if os.name == "nt":
@@ -464,3 +469,56 @@ class PreflightOptimizationChecks(TestCase):
                 code, out, _ = run_voice(["plan", "--profile", "cpu-06", "--json"], {"VOICE_HOME": str(bad_home)})
                 self.assertNotEqual(code, 0)
                 self.assertIn("error", json.loads(out))
+
+            # Use the native batch and PowerShell entry with no VOICE_HOME override.
+            local_app = self.sandbox / "Local AppData"
+            legacy = local_app / "Voice Studio"
+            legacy.mkdir(parents=True)
+            for profile, expected in (("other", "HachiMic"), ("cpu-06", "Voice Studio")):
+                (legacy / "settings.json").write_text(json.dumps({"profile": profile}), encoding="utf-8")
+                code, out, err = run_voice(["plan", "--profile", "cpu-06"],
+                                           {"VOICE_HOME": "", "LOCALAPPDATA": str(local_app)})
+                self.assertEqual(code, 0, err or out)
+                self.assertIn(str((local_app / expected).resolve()), out)
+                self.assertIn("不会卸载", out)
+                self.assertFalse((local_app / "HachiMic").exists())
+
+    def test_default_home_priority_and_legacy_recognition_rules(self):
+        for platform, parent, marker in (
+            ("darwin", self.fake_user / "Library/Application Support", "runtime/bin/python"),
+            ("win32", self.fake_user / "AppData/Local", "tools/cli/Scripts/python.exe"),
+        ):
+            env = {"LOCALAPPDATA": str(parent)}
+            current = parent / "HachiMic"
+            legacy = parent / "Voice Studio"
+            with self.subTest(platform=platform):
+                self.assertEqual(settings.resolve_home(platform, self.fake_user, env), current.resolve())
+                self.assertFalse(current.exists())
+                legacy.mkdir(parents=True)
+                current.mkdir()
+                config = legacy / "settings.json"
+                for other in ("{}", "{bad", '{"profile":[]}', '{"profile":"other"}'):
+                    config.write_text(other, encoding="utf-8")
+                    self.assertEqual(settings.resolve_home(platform, self.fake_user, env), current.resolve())
+                for record in ({"tts": "/weights"}, {"profile": "cuda-06"}):
+                    config.write_text(json.dumps(record), encoding="utf-8")
+                    self.assertEqual(settings.resolve_home(platform, self.fake_user, env), legacy.resolve())
+                config.unlink()
+                (legacy / marker).parent.mkdir(parents=True)
+                (legacy / marker).touch()
+                self.assertEqual(settings.resolve_home(platform, self.fake_user, env), legacy.resolve())
+                env["VOICE_HOME"] = str(self.home)
+                self.assertEqual(settings.resolve_home(platform, self.fake_user, env), self.home.resolve())
+                self.assertFalse(self.home.exists())
+
+    def test_windows_welcome_shows_path_before_confirming(self):
+        output = io.StringIO()
+        machine = dict(supported=True, recommended="cpu-06", platform="Windows", arch="AMD64")
+        with patch.object(cli, "WINDOWS", True), patch.object(models, "machine_info", return_value=machine), \
+                patch("sys.stdout", output), patch("sys.stdin.isatty", return_value=True), \
+                patch("builtins.input", return_value="q"), patch.object(models, "install") as install:
+            cli.welcome()
+        self.assertIn(str(self.home), output.getvalue())
+        self.assertIn("不会卸载", output.getvalue())
+        install.assert_not_called()
+        self.assertFalse(self.home.exists())

@@ -11,14 +11,71 @@ WEB = ROOT / "web"
 CATALOG = json.loads(Path(__file__).with_name("catalog.json").read_text(encoding="utf-8"))
 WINDOWS = sys.platform == "win32"
 COMMAND = r".\voice.cmd" if WINDOWS else "./voice"
-# Keep the original data directory so existing voices and history remain available.
-BASE = Path.home() / "Library/Application Support/Voice Studio"
-if WINDOWS:
-    BASE = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData/Local")) / "Voice Studio"
-elif sys.platform != "darwin":
-    BASE = Path(os.getenv("XDG_DATA_HOME") or (Path.home() / ".local/share")) / "voice-studio"
-_RAW_HOME = os.environ.get("VOICE_HOME", "").strip()
-HOME = Path(_RAW_HOME if _RAW_HOME else BASE).expanduser().resolve()
+LEGACY_MARKERS = (
+    "runtime/bin/python",
+    "tools/python/bin/python3.12",
+    "tools/cli/Scripts/python.exe",
+    "runtimes/cpu/Scripts/python.exe",
+    "runtimes/cu128/Scripts/python.exe",
+    "preset.local.json",
+)
+
+
+def is_legacy_home(legacy):
+    """An unrelated application may also have created a Voice Studio folder."""
+    try:
+        if not legacy.is_dir():
+            return False
+        if any((legacy / marker).is_file() for marker in LEGACY_MARKERS):
+            return True
+        voices = legacy / "voices"
+        takes = legacy / "takes"
+        if voices.is_dir() and takes.is_dir():
+            return True
+        if voices.is_dir() and any(p.suffix.lower() == ".voice" and p.is_file()
+                                   for p in voices.iterdir()):
+            return True
+        if takes.is_dir():
+            for meta in takes.iterdir():
+                if meta.suffix.lower() != ".json" or not meta.is_file():
+                    continue
+                if meta.with_suffix(".wav").is_file() or meta.with_suffix(".WAV").is_file():
+                    return True
+
+        settings = legacy / "settings.json"
+        if settings.is_symlink() or not settings.is_file() or settings.stat().st_size > 65536:
+            return False
+        data = json.loads(settings.read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    for key in ("tts", "tts06", "asr", "kimi"):
+        if isinstance(data.get(key), str) and data[key].strip():
+            return True
+    if isinstance(data.get("with_asr"), bool):
+        return True
+    profile = data.get("profile")
+    return isinstance(profile, str) and profile in CATALOG["profiles"]
+
+
+def resolve_home(platform_name, user_home, env):
+    override = env.get("VOICE_HOME", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if platform_name == "win32":
+        parent = Path(env.get("LOCALAPPDATA") or user_home / "AppData/Local")
+    elif platform_name == "darwin":
+        parent = user_home / "Library/Application Support"
+    else:
+        parent = Path(env.get("XDG_DATA_HOME") or user_home / ".local/share")
+        return (parent / "voice-studio").resolve()
+
+    legacy = parent / "Voice Studio"
+    return (legacy if is_legacy_home(legacy) else parent / "HachiMic").resolve()
+
+
+HOME = resolve_home(sys.platform, Path.home(), os.environ)
 CONFIG = HOME / "settings.json"
 PORT = int(os.environ.get("VOICE_PORT", "8794"))
 ADDRESS = f"127.0.0.1:{PORT}"

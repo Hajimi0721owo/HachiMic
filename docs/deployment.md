@@ -72,6 +72,6 @@
 | Mac | 双击「打开声音工作室.command」或 `./voice open` | 双击「停止声音工作室.command」或 `./voice stop` |
 | Windows | 双击 `voice.cmd` 或 `.\voice.cmd open` | `.\voice.cmd stop` |
 
-数据目录默认为 Mac 的 `~/Library/Application Support/Voice Studio/` 或 Windows 的 `%LOCALAPPDATA%\Voice Studio`。设过 `VOICE_HOME` 时以它为准。uv 也可能在用户级缓存和工具目录保存下载与 Python。
+新装默认使用 Mac 的 `~/Library/Application Support/HachiMic` 或 Windows 的 `%LOCALAPPDATA%\HachiMic`。如果在同级的 `Voice Studio` 目录识别到旧工作室，会继续使用原目录，不自动迁移。设过 `VOICE_HOME` 时以它为准。双击安装时，确认前会显示实际数据目录。只删除源码不会卸载模型和运行环境。uv 也可能在用户级缓存和工具目录保存下载与 Python。
 
 卸载前先停止服务，备份 `voices/`、`takes/`、`settings.json` 和已有的 `preset.local.json`。想保留音色与历史，可以只移走源码和应用专用的 `runtime/`、`runtimes/`、`models/`，还可移走本应用创建的 `tools/`，Windows 另有 `cache/`。先确认目录确属本应用且未指向外部位置。不要清除共享缓存、外部绑定文件、系统工具或原始录音。单独保存的试听和导出文件由你自行保留。

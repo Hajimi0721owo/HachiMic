@@ -163,8 +163,9 @@
   },
   "data": {
     "override": "VOICE_HOME",
-    "mac": "~/Library/Application Support/Voice Studio",
-    "windows": "%LOCALAPPDATA%\\Voice Studio",
+    "mac": "~/Library/Application Support/HachiMic",
+    "windows": "%LOCALAPPDATA%\\HachiMic",
+    "legacy": "Reuse an existing Voice Studio installation in the same parent unless VOICE_HOME is set.",
     "keep": [
       "settings.json",
       "preset.local.json",

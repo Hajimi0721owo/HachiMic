@@ -1,8 +1,10 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 set "VS_ROOT=%~dp0"
+set "VS_OLD="
 set "VS_PS=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
-if not defined VOICE_HOME set "VOICE_HOME=%LOCALAPPDATA%\Voice Studio"
+if not defined VOICE_HOME call :pick_home
+if not defined VOICE_HOME exit /b 1
 for %%D in ("%VOICE_HOME%") do set "VOICE_HOME=%%~fD"
 set "VS_CLI=%VOICE_HOME%\tools\cli\Scripts\python.exe"
 set "VS_MODE=%~1"
@@ -129,4 +131,26 @@ echo voice.cmd doctor --json        Verify local model hashes
 echo voice.cmd check --json         No downloads or recordings
 echo voice.cmd install --profile cpu-06 --yes --json
 echo More: docs/windows.md
+exit /b 0
+
+:pick_home
+set "VS_BASE=%LOCALAPPDATA%"
+if not defined VS_BASE set "VS_BASE=%USERPROFILE%\AppData\Local"
+set "VS_OLD=%VS_BASE%\Voice Studio"
+if not exist "%VS_OLD%\" goto new_home
+rem Avoid starting PowerShell on every command of an existing installation.
+if exist "%VS_OLD%\tools\cli\Scripts\python.exe" if not exist "%VS_OLD%\tools\cli\Scripts\python.exe\" goto old_home
+rem Pass paths via the environment, never via a command string or a console code page.
+"%VS_PS%" -NoLogo -NoProfile -NonInteractive -Command - < "%VS_ROOT%windows\preflight.ps1"
+if "%errorlevel%"=="11" goto old_home
+if "%errorlevel%"=="10" goto new_home
+echo {"error":"Could not verify the previous data directory. Check VOICE_HOME."} 1>&2
+exit /b 1
+
+:old_home
+set "VOICE_HOME=%VS_OLD%"
+exit /b 0
+
+:new_home
+set "VOICE_HOME=%VS_BASE%\HachiMic"
 exit /b 0

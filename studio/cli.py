@@ -73,12 +73,19 @@ def parser():
     return root
 
 
-def show_plan(plan, source="huggingface"):
+def show_home_notice():
+    print(f"数据目录：{HOME}")
+    print("只删程序文件不会卸载模型和运行环境。清理前请先备份音色和历史，详见 docs/deployment.md。")
+
+
+def show_plan(plan, source="huggingface", *, show_home=True):
     machine = plan["machine"]
     device = machine.get("chip", machine["arch"])
     if not WINDOWS and machine["supported"]:
         device = machine.get("chip", "Apple 芯片") + " Mac"
     print(f"HachiMic · {device}")
+    if show_home:
+        show_home_notice()
     if not machine["supported"]:
         print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
         return
@@ -132,6 +139,7 @@ def welcome():
         if not machine["supported"]:
             raise StudioError("Windows 预览需要 Windows 11 x64。")
         print("HachiMic 哈基麦 · 选择配音方案")
+        show_home_notice()
         print("1  普通电脑 · CPU 0.6B      2  NVIDIA · 1.7B      3  NVIDIA · 0.6B")
         choice = input(f"建议 {machine['recommended']}。输入序号，回车选建议，Q 退出  ").strip().lower()
         if choice == "q":
@@ -141,7 +149,7 @@ def welcome():
             raise StudioError("未选择有效方案。")
         asr = input("加装听写，自动填写录音原文、支持语音提问？[y/N] ").strip().lower() == "y"
         chosen = models.plan(True, profile, asr)
-        show_plan(chosen)
+        show_plan(chosen, show_home=False)
         if input("确认下载并安装所选组件？[y/N] ").strip().lower() != "y":
             return
         models.install(chosen)

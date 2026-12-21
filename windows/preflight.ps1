@@ -84,6 +84,80 @@ function Format-CanonicalDirectory([string]$rawDir) {
     }
 }
 
+function Test-LegacyVoiceHome([string]$legacyDir) {
+    if ((-not $legacyDir) -or (-not [System.IO.Directory]::Exists($legacyDir))) {
+        return $false
+    }
+    $markers = @(
+        'tools\cli\Scripts\python.exe',
+        'runtimes\cpu\Scripts\python.exe',
+        'runtimes\cu128\Scripts\python.exe',
+        'runtime\bin\python',
+        'tools\python\bin\python3.12',
+        'preset.local.json'
+    )
+    foreach ($rel in $markers) {
+        if ([System.IO.File]::Exists((Join-ChildPath $legacyDir $rel))) {
+            return $true
+        }
+    }
+    $voicesDir = Join-ChildPath $legacyDir 'voices'
+    $takesDir = Join-ChildPath $legacyDir 'takes'
+    $hasVoices = [System.IO.Directory]::Exists($voicesDir)
+    $hasTakes = [System.IO.Directory]::Exists($takesDir)
+    if ($hasVoices -and $hasTakes) {
+        return $true
+    }
+    if ($hasVoices) {
+        try {
+            foreach ($voiceFile in [System.IO.Directory]::GetFiles($voicesDir, '*.voice')) {
+                if ($voiceFile -like '*.voice') {
+                    return $true
+                }
+            }
+        } catch {
+        }
+    }
+    if ($hasTakes) {
+        try {
+            foreach ($takeMeta in [System.IO.Directory]::GetFiles($takesDir, '*.json')) {
+                if ($takeMeta -like '*.json') {
+                    $wavFile = $takeMeta.Substring(0, $takeMeta.Length - 5) + '.wav'
+                    if ([System.IO.File]::Exists($wavFile)) {
+                        return $true
+                    }
+                }
+            }
+        } catch {
+        }
+    }
+    $settingsFile = Join-ChildPath $legacyDir 'settings.json'
+    $fileInfo = [System.IO.FileInfo]::new($settingsFile)
+    if ($fileInfo.Exists -and (-not ($fileInfo.Attributes -band [System.IO.FileAttributes]::ReparsePoint)) -and ($fileInfo.Length -le 65536)) {
+        try {
+            $parsed = (Read-Utf8Text $settingsFile) | ConvertFrom-Json
+            if ($parsed -is [pscustomobject]) {
+                foreach ($keyName in @('tts', 'tts06', 'asr', 'kimi')) {
+                    $val = Get-ObjectProperty $parsed $keyName
+                    if (($val -is [string]) -and $val.Trim()) {
+                        return $true
+                    }
+                }
+                $withAsrVal = Get-ObjectProperty $parsed 'with_asr'
+                if ($withAsrVal -is [bool]) {
+                    return $true
+                }
+                $profileVal = Get-ObjectProperty $parsed 'profile'
+                if (($profileVal -is [string]) -and (@('cpu-06', 'cuda-06', 'cuda-17') -ccontains $profileVal)) {
+                    return $true
+                }
+            }
+        } catch {
+        }
+    }
+    return $false
+}
+
 function Get-FileSha256([string]$filePath) {
     if ($script:sha256Cache.ContainsKey($filePath)) {
         return $script:sha256Cache[$filePath]
@@ -486,6 +560,14 @@ function Get-AvailableDiskBytes([string]$voiceHome) {
 }
 
 try {
+    # Only the first, directory-selection invocation has VS_OLD but no VOICE_HOME.
+    # Return a status code, rather than transferring Unicode paths via cmd stdout.
+    if ($env:VS_OLD -and (-not $env:VOICE_HOME)) {
+        if (Test-LegacyVoiceHome $env:VS_OLD) {
+            exit 11
+        }
+        exit 10
+    }
     $sourceRoot = [System.IO.Path]::GetFullPath($env:VS_ROOT)
     $voiceHome = [System.IO.Path]::GetFullPath($env:VOICE_HOME)
     $modeName = if ($env:VS_MODE) { $env:VS_MODE.ToLowerInvariant() } else { 'welcome' }
@@ -603,7 +685,8 @@ try {
         $gigabytes[1],
         $gigabytes[2],
         $gigabytes[3],
-        $gigabytes[4]
+        $gigabytes[4],
+        $voiceHome
     )
     $rendered = $template -f $formatArgs
     Write-Output $rendered

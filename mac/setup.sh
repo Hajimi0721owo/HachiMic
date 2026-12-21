@@ -230,6 +230,8 @@ cold_plan() {
 describe_tools() {
     detect_custom_sources
     echo "HachiMic 哈基麦 · 在本机给文字配音"
+    echo "数据目录：$(normalize_abs "$data")"
+    echo "只删程序文件不会卸载模型和运行环境。清理前请先备份音色和历史，详见 docs/deployment.md。"
     case "$missing" in
         *python*) echo "需 Python $(catalog python.version) 运行工作室 · Astral 官方 GitHub · 约 22.89 MB" ;;
         *) echo "复用已有 Python 环境" ;;

@@ -2,7 +2,7 @@
 
 ## 产品与视觉
 
-HachiMic（哈基麦）使用新品牌展示和命名下载文件。保留 `voice`、`voice.cmd`、`VOICE_HOME`、旧版默认数据目录、服务标识 `voice-studio` 和请求头 `X-Voice-Studio`，已有用户可继续使用原有音色、历史和接入脚本。
+HachiMic（哈基麦）使用新品牌展示和命名下载文件。保留 `voice`、`voice.cmd`、`VOICE_HOME`、对旧版 `Voice Studio` 数据目录的兼容、服务标识 `voice-studio` 和请求头 `X-Voice-Studio`，已有用户可继续使用原有音色、历史和接入脚本。
 
 | 用户任务 | 入口 | 主操作 |
 | --- | --- | --- |

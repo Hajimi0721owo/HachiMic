@@ -63,8 +63,9 @@ def build():
         },
         "data": {
             "override": "VOICE_HOME",
-            "mac": "~/Library/Application Support/Voice Studio",
-            "windows": r"%LOCALAPPDATA%\Voice Studio",
+            "mac": "~/Library/Application Support/HachiMic",
+            "windows": r"%LOCALAPPDATA%\HachiMic",
+            "legacy": "Reuse an existing Voice Studio installation in the same parent unless VOICE_HOME is set.",
             "keep": ["settings.json", "preset.local.json", "voices/", "takes/"],
             "read_only_models": ["VOICE_TTS_DIR", "VOICE_ASR_DIR", "Hugging Face", "ModelScope"],
             "listen": "127.0.0.1:8794 (VOICE_PORT)"

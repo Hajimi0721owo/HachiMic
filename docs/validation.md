@@ -8,6 +8,7 @@
 
 ## 安装与首次试听的离线检查
 
+- 分别模拟首次安装、已安装的 `Voice Studio` 和显式指定的 `VOICE_HOME`，核对安装确认前显示的路径，取消后不应新增目录或改动数据。
 - 使用源码目录外的独立空数据目录和空模型缓存，运行一条 `doctor --json`（及 `plan --json`），核对 `options.speech` 与 `options.speech_and_dictation` 同[静态清单](install-plan.json)中的预计下载量与建议预留空间一致，核对 `sources` 不泄露自定义源 URL/凭据/路径，验证 `MODELSCOPE_CACHE`（含 `.` 转 `___` 真实目录名）只读复用与 `VOICE_HOME` 指向源码树内时的前置拦截。更新目录或依赖后，用 `python3 tools/install_plan.py` 在项目根目录重新生成清单。
 - 运行下方离线测试。安装、续传和试听测试用模拟响应，检查未授权、空间不足、旧绑定、听写失败、保存试听和防止覆盖。双击安装可用临时副本中的替身入口检查功能选择和取消，不能用真实安装命令替代模拟。
 - 联网冷安装须另行确认。实测时记录实际来源、下载量、耗时、空间、工作室地址、试听文件和听写结果。未操作实体麦克风或扬声器时分别注明未测，未接入 Agent 时不宣称对话已就绪。
@@ -150,7 +151,7 @@
 ./voice list --json
 ./voice verify --voice kimi --json
 ./voice batch docs/example.json --voice kimi --takes 2 --out voice-check.zip --json
-"$HOME/Library/Application Support/Voice Studio/runtime/bin/python" -B -m unittest discover -s tests -v
+( . ./mac/tools.sh && "$data/runtime/bin/python" -B -m unittest discover -s tests -v )
 ```
 
 打开批次返回的 review 链接，改选一条，重新下载并比较两次输出。使用自己的音频前，请阅读[来源与许可](sources.md)。

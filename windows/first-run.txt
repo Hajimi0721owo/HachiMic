@@ -1,5 +1,8 @@
 HachiMic 哈基麦 · Windows 预览
 
+数据目录  {7}
+只删程序文件不会卸载模型和运行环境。清理前请先备份音色和历史，详见 docs/deployment.md。
+
 推荐方案  {0}
   cpu-06    普通电脑，使用处理器，先试一句短稿
   cuda-17   NVIDIA 显卡，优先试 1.7B
