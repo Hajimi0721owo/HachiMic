@@ -175,13 +175,15 @@ export class SpeechStream {
 
   stop(state = 'stopped') {
     if (this.done) return
+    // Read the media position before cleanup clears the Safari player.
+    const ms = this.elapsed()
     this.done = true
     this.chunks = []
     this.cleanupPlayer()
     for (const source of this.sources) source.stop()
     this.sources.clear()
     this.controller.abort()
-    this.change(state, this.elapsed())
+    this.change(state, ms)
     if (this.job && !this.complete) this.cancelJob()
   }
 }
