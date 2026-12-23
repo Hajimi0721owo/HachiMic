@@ -504,7 +504,7 @@ def install_component(kind, settings, source):
 def install(chosen, source="huggingface"):
     validate_home(HOME)
     if not chosen["machine"]["supported"]:
-        raise StudioError("请使用 Apple 芯片 Mac 或 Windows 11 x64。")
+        raise StudioError("请使用 Apple 芯片 Mac 或 Windows 10/11 x64。")
     if (HOME / "control").exists():
         raise StudioError("工作室可能仍在运行。请先核对任务，异常退出时见 docs/deployment.md。")
     reject_custom_wheel_sources()

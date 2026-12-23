@@ -87,7 +87,7 @@ def show_plan(plan, source="huggingface", *, show_home=True):
     if show_home:
         show_home_notice()
     if not machine["supported"]:
-        print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
+        print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 10/11 x64。")
         return
     if WINDOWS:
         print(f"Windows 预览 · {plan['profile']} · 本地分段合成")
@@ -137,7 +137,7 @@ def welcome():
     if not config().get("profile") or not runtime_path().is_file():
         machine = models.machine_info()
         if not machine["supported"]:
-            raise StudioError("Windows 预览需要 Windows 11 x64。")
+            raise StudioError("Windows 预览需要 Windows 10/11 x64。")
         print("HachiMic 哈基麦 · 选择配音方案")
         show_home_notice()
         print("1  普通电脑 · CPU 0.6B      2  NVIDIA · 1.7B      3  NVIDIA · 0.6B")
@@ -215,7 +215,7 @@ def execute(args):
             raise StudioError("确认安装时请明确指定 --profile。")
         chosen = models.plan(True, args.profile, args.with_asr)
         if not chosen["machine"]["supported"]:
-            raise StudioError("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
+            raise StudioError("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 10/11 x64。")
         if not args.yes:
             if args.json:
                 raise StudioError("请先查看 doctor --json，得到明确确认后再用 --yes 安装。")

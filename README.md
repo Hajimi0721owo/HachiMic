@@ -47,7 +47,7 @@
 | 设备 | 配音方案 | 模型大小 |
 | :--- | :--- | ---: |
 | [Apple 芯片 Mac](docs/usage.md#apple-芯片-mac) | MLX 1.7B | 4.54 GB |
-| [Windows 11 x64](docs/windows.md) 预览版 | CPU 或 CUDA 0.6B | 2.52 GB |
+| [Windows 10/11 x64](docs/windows.md) 预览版 | CPU 或 CUDA 0.6B | 2.52 GB |
 
 <details>
 <summary><strong>Mac</strong>　双击「安装声音工作室.command」</summary>
@@ -81,6 +81,7 @@
 - **Mac**　Apple M5、16 GB 上测过 MLX 1.7B 合成、听写、分句导出和本机 CLI 固定回复。
 - **Windows CPU**　Windows Server 2025 x64 上测过 0.6B 短句合成与导出。普通 Windows 11 办公本的速度待测。
 - **Windows NVIDIA**　Windows 11、RTX 3060 Laptop 6 GiB 上测过 0.6B 加速、网页试听、打断与导出。Windows 1.7B 和其他显卡待测。
+- **Windows 10**　安装预检已允许 Windows 10 x64（build 10240 及以上）；实际合成速度和完整体验待实测。
 
 完整联网冷安装、真实麦克风和扬声器体验仍需按设备验证。暂不支持 Intel Mac 和 Windows ARM。[实测记录与复测步骤](docs/validation.md)
 

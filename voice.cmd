@@ -124,7 +124,7 @@ echo {"error":"Check the arguments. Installation requires --profile cpu-06, cuda
 exit /b 2
 
 :help
-echo HachiMic - Windows 11 x64 preview
+echo HachiMic - Windows 10/11 x64 preview
 echo voice.cmd                      Interactive setup / open studio
 echo voice.cmd plan --json          Read-only preflight
 echo voice.cmd doctor --json        Verify local model hashes
