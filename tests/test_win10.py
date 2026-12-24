@@ -16,10 +16,13 @@ from studio.settings import ROOT
 class WindowsBuildSupportChecks(TestCase):
     def machine(self, build, arch_env="AMD64", machine="AMD64"):
         version = Mock(build=build)
+        fake_windll = Mock()
+        fake_windll.kernel32.GlobalMemoryStatusEx.return_value = 0
         with patch.object(sys, "getwindowsversion", return_value=version, create=True), \
                 patch.dict(os.environ, {"PROCESSOR_ARCHITEW6432": arch_env}, clear=False), \
                 patch.object(platform, "machine", return_value=machine), \
-                patch.object(windows_runtime.shutil, "which", return_value=None):
+                patch.object(windows_runtime.shutil, "which", return_value=None), \
+                patch.object(windows_runtime.ctypes, "windll", fake_windll, create=True):
             return windows_runtime.machine_info()
 
     def test_windows_10_and_11_x64_are_supported(self):
