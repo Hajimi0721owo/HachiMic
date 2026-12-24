@@ -1,5 +1,9 @@
 # 变更记录
 
+## 未发布
+
+- 新增 [Windows Agent 自动朗读示例](examples/agent_read_aloud/README.md)。Codex、Dot 和 Antigravity App 可分别启用，复用已启动的工作室进行临时配音。
+
 ## 0.3.1 · 安装前显示数据目录
 
 - Mac 和 Windows 新装默认使用 `HachiMic`。安装前显示实际数据目录。已有工作室继续使用原来的 `Voice Studio`，不搬动音色和历史。自定义 `VOICE_HOME` 仍优先。
