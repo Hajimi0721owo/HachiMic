@@ -1,6 +1,6 @@
 # HachiMic 哈基麦 · 在 Windows 上配好第一句
 
-Windows 11 x64 本地预览。先试一小句。配音不需要订阅、API Key 或云端算力。速度和可用内存要以你的电脑实测为准。Windows 默认按段合成，兼容的显卡可开启流式试听。0.6B CPU 已在 Windows Server 2025 验证短句，普通 Windows 11 办公本待测。0.6B CUDA 已在 Windows 11 的 RTX 3060 Laptop 实测，1.7B CUDA 待测。测试范围见[验收记录](validation.md)。
+Windows 10/11 x64 本地预览（最低 Windows 10 build 10240，需 x64）。先试一小句。配音不需要订阅、API Key 或云端算力。速度和可用内存要以你的电脑实测为准。Windows 默认按段合成，兼容的显卡可开启流式试听。0.6B CPU 已在 Windows Server 2025 验证短句，普通 Windows 11 办公本待测。0.6B CUDA 已在 Windows 11 的 RTX 3060 Laptop 实测，1.7B CUDA 待测。Windows 10 已解除安装限制，实际合成体验待实测。测试范围见[验收记录](validation.md)。
 
 ## 双击安装
 
@@ -125,4 +125,4 @@ $line
 
 [锁定清单](../windows/common.txt) 面向 CPython 3.12、win_amd64。安装时 uv 校验每个文件的摘要。CPU 和 CUDA 使用 [PyTorch 官方索引](https://pytorch.org/get-started/previous-versions/#v2100) 的同版 torch 与 torchaudio，分别锁定 [CPU](../windows/cpu.txt) 和 [cu128](../windows/cu128.txt)。[可选的听写库](../windows/asr.txt) 另装。使用 [uv 0.11.26](https://pypi.org/project/uv/0.11.26/#files) 的 Windows x64 包做兜底，仅校验后提取 uv.exe。模型来源及固定版本见[来源说明](sources.md)和[组件目录](../studio/catalog.json)。
 
-首次引导使用 Windows PowerShell 5.1 的 [Add-Type](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/add-type?view=powershell-5.1) 加载 [Windows 11 自带的 .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements) 压缩程序集。先按[文件流校验 SHA-256](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.hashalgorithm.computehash?view=netframework-4.8.1)，再用 [ZipFile.OpenRead](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfile.openread?view=netframework-4.8.1) 和 [ExtractToFile](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfileextensions.extracttofile?view=netframework-4.8.1) 仅提取指定条目。遇到错误时，可根据 `stage` 和 `kind` 定位失败步骤。
+首次引导使用 Windows PowerShell 5.1 的 [Add-Type](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/add-type?view=powershell-5.1) 加载 [Windows 10/11 自带的 .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements) 压缩程序集。先按[文件流校验 SHA-256](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.hashalgorithm.computehash?view=netframework-4.8.1)，再用 [ZipFile.OpenRead](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfile.openread?view=netframework-4.8.1) 和 [ExtractToFile](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfileextensions.extracttofile?view=netframework-4.8.1) 仅提取指定条目。遇到错误时，可根据 `stage` 和 `kind` 定位失败步骤。

@@ -415,7 +415,7 @@ function New-OptionBudget {
 function Get-MachineSummary() {
     $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     $buildNumber = [int][System.Environment]::OSVersion.Version.Build
-    $isSupported = ($arch -eq 'AMD64') -and ($buildNumber -ge 22000)
+    $isSupported = ($arch -eq 'AMD64') -and ($buildNumber -ge 10240)
     $summary = [ordered]@{
         platform = 'Windows'
         arch = $arch
@@ -695,7 +695,7 @@ try {
         Write-Host ('Custom source env detected (' + ($customVars -join ', ') + '). Verify before installing.')
     }
     if (-not $machine.supported) {
-        Write-Host 'Windows 11 x64 required.'
+        Write-Host 'Windows 10/11 x64 required.'
         exit 1
     }
     exit 0

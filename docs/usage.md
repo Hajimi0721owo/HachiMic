@@ -7,8 +7,8 @@
 | 电脑 | 建议从这里开始 | 已经测过的范围 |
 | --- | --- | --- |
 | Apple 芯片 Mac | MLX 1.7B，模型约 4.54 GB | M5 16 GB 上做过合成、听写、分句导出与本机 CLI 对话测试 |
-| Windows 11 x64 普通电脑 | CPU 0.6B，模型约 2.52 GB，先试短句 | 在 Windows Server 2025 x64 跑通过合成与导出，普通 Windows 11 办公本速度待测 |
-| Windows 11 x64 搭配 NVIDIA | 建议先试 CUDA 0.6B | RTX 3060 Laptop 6 GiB 上测过合成加速、网页试听、打断和导出。Windows 1.7B 和其他显卡待测 |
+| Windows 10/11 x64 普通电脑 | CPU 0.6B，模型约 2.52 GB，先试短句 | 在 Windows Server 2025 x64 跑通过合成与导出，普通 Windows 11 办公本速度待测 |
+| Windows 10/11 x64 搭配 NVIDIA | 建议先试 CUDA 0.6B | RTX 3060 Laptop 6 GiB 上测过合成加速、网页试听、打断和导出。Windows 1.7B 和其他显卡待测 |
 
 Windows 为预览版。可选听写模型另约 240 MB。表中未计 Python 和依赖。完整联网冷安装、真实麦克风和扬声器体验仍需按设备验证。详见[实测条件与复测步骤](validation.md)。
 
@@ -33,7 +33,7 @@ Windows 为预览版。可选听写模型另约 240 MB。表中未计 Python 和
 
 先取得完整源码，进入项目根目录执行命令。需要协助时可将[安装说明](../README.md#让-agent-帮你安装)发给能在这台电脑上执行命令的 Agent。
 
-### Windows 11 x64 预览
+### Windows 10/11 x64 预览
 
 双击 `voice.cmd`，先看设备和下载量，再按提示准备 Python、选择普通电脑或 NVIDIA 方案。只配音可以手填录音原文，跳过听写。可直接使用随附预设。完整说明、无模型检查和实测方法见 [Windows 快速入门](windows.md)。
 

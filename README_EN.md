@@ -52,7 +52,7 @@ The table below lists TTS models only. Voice input and automatic transcription r
 | Platform | Synthesis Backend | Model Size |
 | :--- | :--- | ---: |
 | [Apple Silicon Mac](docs/usage.md#apple-芯片-mac) | MLX 1.7B | 4.54 GB |
-| [Windows 11 x64](docs/windows.md) Preview | CPU or CUDA 0.6B | 2.52 GB |
+| [Windows 10/11 x64](docs/windows.md) Preview | CPU or CUDA 0.6B | 2.52 GB |
 
 <details>
 <summary><strong>Mac</strong>　Double-click <code>安装声音工作室.command</code></summary>
@@ -86,6 +86,7 @@ Check hardware compatibility even before installing Python. Standard PCs can sta
 - **Mac**　Verified MLX 1.7B synthesis, transcription, per-line export, and local CLI replies on Apple M5 (16 GB).
 - **Windows CPU**　Verified 0.6B short-sentence synthesis and export on Windows Server 2025 x64. Standard Windows 11 laptops are not benchmarked yet.
 - **Windows NVIDIA**　Verified 0.6B CUDA Graph acceleration, streaming preview, interruption, and export on Windows 11 with RTX 3060 Laptop (6 GiB). Windows 1.7B and other GPUs remain untested.
+- **Windows 10**　Windows 10 x64 (build 10240 and later) is allowed by the installer preflight; synthetic speech speed and the full experience are still untested.
 
 End-to-end online cold installs and physical mic/speaker setups still vary by machine. Intel Macs and Windows ARM are not supported yet. [Validation log & reproduction steps (ZH)](docs/validation.md)
 

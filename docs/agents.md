@@ -14,7 +14,7 @@
 | 本机条件 | 入口与选项 |
 | --- | --- |
 | Apple 芯片 Mac | `./voice doctor --json`，MLX 1.7B。无开发环境也可预检，`cache_verified=false` 时缓存尚未核验。一次读取 `options` 两档预算与 `sources`；如有 `missing_tools`，点明对应的[来源与用量](deployment.md#mac-缺少工具时)，合计已含 `tool_download_bytes`，不要重复相加。 |
-| Windows 11 x64 预览 | `.\voice.cmd doctor --json`（可带 `--profile cpu-06`、`cuda-06` 或 `cuda-17`，无 Python 也能预检）。普通电脑优先 `cpu-06`，兼容 NVIDIA 优先 `cuda-06`，大显存按需选 `cuda-17`。一次返回该方案下配音与加听写两档预算及 `sources`，详见 [Windows 指南](windows.md)。 |
+| Windows 10/11 x64 预览 | `.\voice.cmd doctor --json`（可带 `--profile cpu-06`、`cuda-06` 或 `cuda-17`，无 Python 也能预检）。普通电脑优先 `cpu-06`，兼容 NVIDIA 优先 `cuda-06`，大显存按需选 `cuda-17`。一次返回该方案下配音与加听写两档预算及 `sources`，详见 [Windows 指南](windows.md)。 |
 
 如果预检显示运行环境和所选模型已就绪，可在用户同意后直接启动验证，无需重复安装。Mac 两档使用同一套 Python 包，听写选项增加模型。Windows 两档的依赖也不同，首次可能另需 uv 和 Python（见 `sources.tools`）。`check --install-runtime` 会安装软件，不能当作普通预检。只读复用自定义缓存可设置 `VOICE_TTS_DIR`、`VOICE_ASR_DIR`、`HF_HOME`、`HF_HUB_CACHE` 或 `MODELSCOPE_CACHE`。`bind` 会写设置，不要在预检时擅自运行。
 

@@ -12,13 +12,14 @@ from .settings import CATALOG, HOME, ROOT, StudioError, private_dir, runtime_pat
 
 PROFILES = CATALOG["profiles"]
 LOCKS = ROOT / "windows"
+WINDOWS_MIN_BUILD = 10240
 
 
 def machine_info():
     arch = os.environ.get("PROCESSOR_ARCHITEW6432", platform.machine()).upper()
     build = sys.getwindowsversion().build
     result = dict(platform="Windows", arch=arch, build=build,
-                  supported=arch in {"AMD64", "X86_64"} and build >= 22000,
+                  supported=arch in {"AMD64", "X86_64"} and build >= WINDOWS_MIN_BUILD,
                   recommended="cpu-06", gpu=None)
     # MEMORYSTATUSEX begins with two DWORDs followed by seven 64-bit counters.
     memory = (ctypes.c_uint64 * 8)()
