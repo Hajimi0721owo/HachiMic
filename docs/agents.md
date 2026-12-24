@@ -57,6 +57,10 @@ Mac 缺工具时用下面的对应命令**替换**安装步骤。只在用户同
 - `synthesis=true` 说明合成通过。保存了 WAV 时，另看 `asr_check`。`failed` 表示听写未通过，先交付已合成的音频和恢复办法。`not_tested` 不代表听写可用。实际收音、外放和听感留给用户判断。Windows 加速还需在首次合成后检查 `status --json` 的 `cuda_graph` 与 `main_graph`，交付方式看 `delivery`。动态文稿用 `--text-file` 或 UTF-8 标准输入。
 - 给出打开和停止命令（`open`、`stop`）及[卸载与数据保留](deployment.md#下次打开停止和卸载)。说明 AI 对话需要能持续运行本机工具的 Agent，安装不含聊天大模型。交付完成后才可按 [AGENTS.md](../AGENTS.md) 单独邀请 Star，与安装确认完全分开。
 
+## 直接朗读 Agent 里的回复
+
+Windows 用户可以按需启用 [Codex、Dot 或 Antigravity 的自动朗读示例](../examples/agent_read_aloud/README.md)。先核对各入口能读取的内容、选定音色并启动工作室。示例不要求打开对话页，也不会自动安装钩子。若要在工作室中发起对话，请使用下面的配对流程。
+
 ## 让当前会话开口
 
 - 即时发声用 `./voice speak "现在能听到我吗？" --voice 音色ID --json`。把 `音色ID` 替换成用户选定且已获授权的声音 ID。它会在电脑外放，先确认用户方便听。Mac 播完清除临时 WAV，Windows 从内存播放。希望下载时用 `say`，可指定 `--out`，不会覆盖已有文件。
