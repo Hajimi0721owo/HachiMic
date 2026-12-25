@@ -161,8 +161,55 @@ class InstanceChecks(TestCase):
                 server.time.sleep(0.02)
             self.assertEqual(len(registered), 1)
             self.assertTrue(token_path.is_file())
+            self.assertFalse(registered[0](0))   # CTRL_C_EVENT passes through to Python
+            self.assertFalse(registered[0](1))   # CTRL_BREAK_EVENT passes through to Python
             self.assertFalse(registered[0](99))
             self.assertTrue(registered[0](2))  # CTRL_CLOSE_EVENT
+            runner.join(3)
+            self.assertFalse(runner.is_alive())
+            self.assertFalse(token_path.exists())
+            self.assertEqual(len(removed), 1)
+
+    def test_windows_console_close_during_init_preserves_ctrl_c_and_cleans_marker(self):
+        registered = []
+        removed = []
+        init_started = server.threading.Event()
+        init_interrupted = server.threading.Event()
+
+        class FakeKernel32:
+            def SetConsoleCtrlHandler(self, callback, add):
+                if add:
+                    registered.append(callback)
+                else:
+                    removed.append(callback)
+                return 1
+
+        def slow_studio():
+            init_started.set()
+            init_interrupted.wait(3)
+            raise KeyboardInterrupt
+
+        fake_windll = Mock(kernel32=FakeKernel32())
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", True))
+            stack.enter_context(patch.object(server, "Studio", side_effect=slow_studio))
+            stack.enter_context(patch.object(server.signal, "signal"))
+            stack.enter_context(patch.object(server._thread, "interrupt_main", side_effect=init_interrupted.set))
+            stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
+            stack.enter_context(patch.object(server.ctypes, "windll", fake_windll, create=True))
+
+            runner = Thread(target=server.run, daemon=True)
+            runner.start()
+            self.assertTrue(init_started.wait(2))
+            self.assertEqual(len(registered), 1)
+            self.assertTrue(token_path.is_file())
+            self.assertFalse(registered[0](0))  # CTRL_C_EVENT is never swallowed during init
+            self.assertTrue(registered[0](2))   # CTRL_CLOSE_EVENT interrupts init and cleans marker
             runner.join(3)
             self.assertFalse(runner.is_alive())
             self.assertFalse(token_path.exists())

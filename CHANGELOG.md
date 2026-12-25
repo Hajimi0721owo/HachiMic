@@ -1,5 +1,10 @@
 # 变更记录
 
+## 未发布
+
+- Windows 前台运行 `.\voice.cmd serve` 时，通过 `SetConsoleCtrlHandler` 拦截关闭窗口、注销与关机事件并触发优雅停机与 `control` 运行标记清理，同时保留 `Ctrl+C` 在模型核验与服务阶段的即时中断能力。
+- `serve` 命令新增 `--open` 选项，启动前台服务后自动打开本地工作室页面，不影响默认后台启动行为。
+
 ## 0.3.1 · 安装前显示数据目录
 
 - Mac 和 Windows 新装默认使用 `HachiMic`。安装前显示实际数据目录。已有工作室继续使用原来的 `Voice Studio`，不搬动音色和历史。自定义 `VOICE_HOME` 仍优先。

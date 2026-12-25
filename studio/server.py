@@ -1,4 +1,5 @@
 """Loopback-only HTTP, no cookies or permissive cross-origin access."""
+import _thread
 import base64
 from contextlib import contextmanager
 import ctypes
@@ -186,7 +187,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _windows_console_shutdown(server, finished):
+def _windows_console_shutdown(server, serving, finished):
     if not WINDOWS:
         yield
         return
@@ -197,10 +198,14 @@ def _windows_console_shutdown(server, finished):
     handler_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
 
     def _on_ctrl(ctrl_type):
-        # 0: CTRL_C, 1: CTRL_BREAK, 2: CTRL_CLOSE, 5: CTRL_LOGOFF, 6: CTRL_SHUTDOWN
-        if ctrl_type not in (0, 1, 2, 5, 6):
+        # Leave CTRL_C (0) and CTRL_BREAK (1) to Python's default KeyboardInterrupt handling.
+        # Only intercept 2: CTRL_CLOSE, 5: CTRL_LOGOFF, 6: CTRL_SHUTDOWN.
+        if ctrl_type not in (2, 5, 6):
             return False
-        threading.Thread(target=server.shutdown, daemon=True).start()
+        if serving.is_set():
+            threading.Thread(target=server.shutdown, daemon=True).start()
+        else:
+            _thread.interrupt_main()
         finished.wait(4.0)
         return True
 
@@ -222,7 +227,8 @@ def run(*, open_browser=False):
         except FileExistsError:
             raise StudioError("此目录已有工作室运行标记。请核对 VOICE_HOME 和 VOICE_PORT。") from None
         finished = threading.Event()
-        with _windows_console_shutdown(server, finished):
+        serving = threading.Event()
+        with _windows_console_shutdown(server, serving, finished):
             try:
                 with marker:
                     marker.write(server.token)
@@ -234,6 +240,7 @@ def run(*, open_browser=False):
                 if open_browser:
                     info = server.studio.status()
                     webbrowser.open(URL + ("/voices?new" if info["tts"] and not info["voices"] else "/"))
+                serving.set()
                 server.serve_forever(poll_interval=0.25)
             except KeyboardInterrupt:
                 pass
