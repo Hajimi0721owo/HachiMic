@@ -235,7 +235,14 @@ def execute(args):
             if args.open:
                 worker.append("--open")
             if WINDOWS:
-                sys.exit(subprocess.call(worker))
+                child = subprocess.Popen(worker)
+                while True:
+                    try:
+                        code = child.wait()
+                        break
+                    except KeyboardInterrupt:
+                        continue
+                sys.exit(code)
             os.execv(runtime, worker)
         from .server import run
         return run(open_browser=args.open)

@@ -1,5 +1,4 @@
 """Loopback-only HTTP, no cookies or permissive cross-origin access."""
-import _thread
 import base64
 from contextlib import contextmanager
 import ctypes
@@ -187,7 +186,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def _windows_console_shutdown(server, serving, finished):
+def _windows_console_shutdown(server, state_lock, state, cleanup_marker, finished):
     if not WINDOWS:
         yield
         return
@@ -199,14 +198,23 @@ def _windows_console_shutdown(server, serving, finished):
 
     def _on_ctrl(ctrl_type):
         # Leave CTRL_C (0) and CTRL_BREAK (1) to Python's default KeyboardInterrupt handling.
-        # Only intercept 2: CTRL_CLOSE, 5: CTRL_LOGOFF, 6: CTRL_SHUTDOWN.
-        if ctrl_type not in (2, 5, 6):
+        # Processes with user32.dll loaded do not receive CTRL_LOGOFF (5) or CTRL_SHUTDOWN (6)
+        # here, so only intercept CTRL_CLOSE_EVENT (2).
+        if ctrl_type != 2:
             return False
-        if serving.is_set():
+        with state_lock:
+            if finished.is_set():
+                return True
+            already_stopping = state["stopping"]
+            state["stopping"] = True
+            in_serve = state["serving"]
+        if not in_serve:
+            cleanup_marker()
+            return True
+        if not already_stopping:
             threading.Thread(target=server.shutdown, daemon=True).start()
-        else:
-            _thread.interrupt_main()
-        finished.wait(4.0)
+        if not finished.wait(4.0):
+            cleanup_marker()
         return True
 
     callback = handler_type(_on_ctrl)
@@ -222,29 +230,78 @@ def run(*, open_browser=False):
     os.umask(0o077)
     private_dir(HOME)
     with LocalServer(defer_listen=True) as server:
-        try:
-            marker = TOKEN.open("x", encoding="ascii")
-        except FileExistsError:
-            raise StudioError("此目录已有工作室运行标记。请核对 VOICE_HOME 和 VOICE_PORT。") from None
         finished = threading.Event()
-        serving = threading.Event()
-        with _windows_console_shutdown(server, serving, finished):
+        state_lock = threading.Lock()
+        state = {
+            "serving": False,
+            "stopping": False,
+            "marker_owned": False,
+            "marker_written": False,
+            "marker_file": None,
+        }
+
+        def cleanup_marker():
+            with state_lock:
+                if not state["marker_owned"]:
+                    return
+                handle = state["marker_file"]
+                if handle is not None:
+                    try:
+                        handle.close()
+                    finally:
+                        state["marker_file"] = None
+                if TOKEN.is_file():
+                    content = TOKEN.read_text(encoding="ascii")
+                    written = state["marker_written"]
+                    if (written and content == server.token) or (
+                        not written and server.token.startswith(content)
+                    ):
+                        TOKEN.unlink()
+                state["marker_owned"] = False
+
+        with _windows_console_shutdown(server, state_lock, state, cleanup_marker, finished):
             try:
-                with marker:
-                    marker.write(server.token)
-                # Model verification may take a while. Reserve the port without accepting probes.
-                server.studio = Studio()
-                server.server_activate()
-                signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
-                print(f"HachiMic 哈基麦 · {URL}", flush=True)
-                if open_browser:
-                    info = server.studio.status()
-                    webbrowser.open(URL + ("/voices?new" if info["tts"] and not info["voices"] else "/"))
-                serving.set()
-                server.serve_forever(poll_interval=0.25)
+                try:
+                    marker = TOKEN.open("x", encoding="ascii")
+                except FileExistsError:
+                    raise StudioError("此目录已有工作室运行标记。请核对 VOICE_HOME 和 VOICE_PORT。") from None
+                with state_lock:
+                    state["marker_owned"] = True
+                    state["marker_file"] = marker
+                try:
+                    with marker:
+                        marker.write(server.token)
+                    with state_lock:
+                        state["marker_file"] = None
+                        state["marker_written"] = True
+                    # Model verification may take a while. Reserve the port without accepting probes.
+                    server.studio = Studio()
+                    with state_lock:
+                        if state["stopping"]:
+                            return
+                    server.server_activate()
+                    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+                    print(f"HachiMic 哈基麦 · {URL}", flush=True)
+                    if open_browser:
+                        info = server.studio.status()
+                        webbrowser.open(URL + ("/voices?new" if info["tts"] and not info["voices"] else "/"))
+                    with state_lock:
+                        if state["stopping"]:
+                            return
+                        state["serving"] = True
+                    server.serve_forever(poll_interval=0.25)
+                finally:
+                    with state_lock:
+                        state["stopping"] = True
+                    while True:
+                        try:
+                            cleanup_marker()
+                            break
+                        except KeyboardInterrupt:
+                            continue
             except KeyboardInterrupt:
                 pass
             finally:
-                if TOKEN.is_file() and TOKEN.read_text(encoding="ascii") == server.token:
-                    TOKEN.unlink()
+                with state_lock:
+                    state["stopping"] = True
                 finished.set()

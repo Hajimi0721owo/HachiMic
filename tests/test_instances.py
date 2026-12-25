@@ -7,7 +7,7 @@ from threading import Thread
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from studio import client, server
+from studio import cli, client, server
 from studio.settings import StudioError
 
 
@@ -131,6 +131,12 @@ class InstanceChecks(TestCase):
     def test_windows_console_close_triggers_shutdown_and_cleans_marker(self):
         registered = []
         removed = []
+        entered_serve = server.threading.Event()
+        orig_serve_forever = server.LocalServer.serve_forever
+
+        def tracked_serve_forever(srv, poll_interval=0.5):
+            entered_serve.set()
+            return orig_serve_forever(srv, poll_interval=0.01)
 
         class FakeKernel32:
             def SetConsoleCtrlHandler(self, callback, add):
@@ -150,19 +156,19 @@ class InstanceChecks(TestCase):
             stack.enter_context(patch.object(server, "WINDOWS", True))
             stack.enter_context(patch.object(server, "Studio", return_value=Mock()))
             stack.enter_context(patch.object(server.signal, "signal"))
+            stack.enter_context(patch.object(server.LocalServer, "serve_forever", tracked_serve_forever))
             stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
             stack.enter_context(patch.object(server.ctypes, "windll", fake_windll, create=True))
 
             runner = Thread(target=server.run, daemon=True)
             runner.start()
-            for _ in range(100):
-                if registered and token_path.is_file():
-                    break
-                server.time.sleep(0.02)
+            self.assertTrue(entered_serve.wait(3))
             self.assertEqual(len(registered), 1)
             self.assertTrue(token_path.is_file())
             self.assertFalse(registered[0](0))   # CTRL_C_EVENT passes through to Python
             self.assertFalse(registered[0](1))   # CTRL_BREAK_EVENT passes through to Python
+            self.assertFalse(registered[0](5))   # CTRL_LOGOFF_EVENT not intercepted
+            self.assertFalse(registered[0](6))   # CTRL_SHUTDOWN_EVENT not intercepted
             self.assertFalse(registered[0](99))
             self.assertTrue(registered[0](2))  # CTRL_CLOSE_EVENT
             runner.join(3)
@@ -174,7 +180,7 @@ class InstanceChecks(TestCase):
         registered = []
         removed = []
         init_started = server.threading.Event()
-        init_interrupted = server.threading.Event()
+        release_init = server.threading.Event()
 
         class FakeKernel32:
             def SetConsoleCtrlHandler(self, callback, add):
@@ -186,8 +192,8 @@ class InstanceChecks(TestCase):
 
         def slow_studio():
             init_started.set()
-            init_interrupted.wait(3)
-            raise KeyboardInterrupt
+            release_init.wait(3)
+            return Mock()
 
         fake_windll = Mock(kernel32=FakeKernel32())
         with ExitStack() as stack:
@@ -199,7 +205,9 @@ class InstanceChecks(TestCase):
             stack.enter_context(patch.object(server, "WINDOWS", True))
             stack.enter_context(patch.object(server, "Studio", side_effect=slow_studio))
             stack.enter_context(patch.object(server.signal, "signal"))
-            stack.enter_context(patch.object(server._thread, "interrupt_main", side_effect=init_interrupted.set))
+            stack.enter_context(patch.object(
+                server.LocalServer, "serve_forever", side_effect=AssertionError("should not enter serve_forever")
+            ))
             stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
             stack.enter_context(patch.object(server.ctypes, "windll", fake_windll, create=True))
 
@@ -209,8 +217,148 @@ class InstanceChecks(TestCase):
             self.assertEqual(len(registered), 1)
             self.assertTrue(token_path.is_file())
             self.assertFalse(registered[0](0))  # CTRL_C_EVENT is never swallowed during init
-            self.assertTrue(registered[0](2))   # CTRL_CLOSE_EVENT interrupts init and cleans marker
+            self.assertTrue(registered[0](2))   # CTRL_CLOSE_EVENT cleans marker directly
+            self.assertFalse(token_path.exists())
+            release_init.set()
             runner.join(3)
             self.assertFalse(runner.is_alive())
             self.assertFalse(token_path.exists())
             self.assertEqual(len(removed), 1)
+
+    def test_windows_cleanup_retries_on_second_ctrl_c(self):
+        real_read_text = Path.read_text
+        interrupted = {"done": False}
+
+        def stop_immediately(srv, poll_interval=0.5):
+            return
+
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+
+            def flaky_read_text(path_self, *args, **kwargs):
+                if path_self == token_path and not interrupted["done"]:
+                    interrupted["done"] = True
+                    raise KeyboardInterrupt
+                return real_read_text(path_self, *args, **kwargs)
+
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", False))
+            stack.enter_context(patch.object(server, "Studio", return_value=Mock()))
+            stack.enter_context(patch.object(server.signal, "signal"))
+            stack.enter_context(patch.object(server.LocalServer, "serve_forever", stop_immediately))
+            stack.enter_context(patch.object(Path, "read_text", flaky_read_text))
+
+            server.run()
+            self.assertTrue(interrupted["done"])
+            self.assertFalse(token_path.exists())
+
+    def test_windows_serve_wrapper_waits_on_ctrl_c_and_forwards_open(self):
+        with ExitStack() as stack:
+            temp = Path(stack.enter_context(TemporaryDirectory()))
+            fake_runtime = temp / "runtimes" / "cu128" / "Scripts" / "python.exe"
+            fake_runtime.parent.mkdir(parents=True)
+            fake_runtime.write_bytes(b"")
+            child = Mock()
+            child.wait.side_effect = [KeyboardInterrupt, 0]
+            popen = stack.enter_context(patch.object(cli.subprocess, "Popen", return_value=child))
+            stack.enter_context(patch.object(cli, "WINDOWS", True))
+            stack.enter_context(patch.object(cli, "runtime_path", return_value=fake_runtime))
+
+            with self.assertRaises(SystemExit) as ctx:
+                cli.execute(cli.parser().parse_args(["serve", "--open"]))
+            self.assertEqual(ctx.exception.code, 0)
+            self.assertIn("--open", popen.call_args.args[0])
+            self.assertEqual(child.wait.call_count, 2)
+            child.kill.assert_not_called()
+
+    def test_windows_console_handler_interrupt_does_not_leak_marker(self):
+        # Case A: Interrupt during SetConsoleCtrlHandler registration.
+        class InterruptingKernel32:
+            def SetConsoleCtrlHandler(self, callback, add):
+                raise KeyboardInterrupt
+
+        fake_windll = Mock(kernel32=InterruptingKernel32())
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", True))
+            stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
+            stack.enter_context(patch.object(server.ctypes, "windll", fake_windll, create=True))
+
+            with self.assertRaises(KeyboardInterrupt):
+                server.run()
+            self.assertFalse(token_path.exists())
+
+        # Case B: Interrupt during marker.write before token is written.
+        orig_open = Path.open
+
+        class InterruptingWriter:
+            def __init__(self, real):
+                self._real = real
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                self._real.close()
+                return False
+
+            def write(self, data):
+                raise KeyboardInterrupt
+
+            def close(self):
+                self._real.close()
+
+        def wrapped_open(path_self, mode="r", *args, **kwargs):
+            handle = orig_open(path_self, mode, *args, **kwargs)
+            if path_self == token_path and "x" in mode:
+                return InterruptingWriter(handle)
+            return handle
+
+        class NoopKernel32:
+            def SetConsoleCtrlHandler(self, callback, add):
+                return 1
+
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", True))
+            stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
+            stack.enter_context(patch.object(server.ctypes, "windll", Mock(kernel32=NoopKernel32()), create=True))
+            stack.enter_context(patch.object(Path, "open", wrapped_open))
+
+            server.run()
+            self.assertFalse(token_path.exists())
+
+    def test_serve_open_browser_uses_expected_route_and_cleans_marker(self):
+        opened = []
+        studio_mock = Mock()
+        studio_mock.status.return_value = {"tts": True, "voices": []}
+
+        def stop_immediately(srv, poll_interval=0.5):
+            return
+
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", False))
+            stack.enter_context(patch.object(server, "Studio", return_value=studio_mock))
+            stack.enter_context(patch.object(server.signal, "signal"))
+            stack.enter_context(patch.object(server.LocalServer, "serve_forever", stop_immediately))
+            stack.enter_context(patch.object(server.webbrowser, "open", side_effect=opened.append))
+
+            server.run(open_browser=True)
+            self.assertEqual(opened, [server.URL + "/voices?new"])
+            self.assertFalse(token_path.exists())

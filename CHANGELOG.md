@@ -2,7 +2,7 @@
 
 ## 未发布
 
-- Windows 前台运行 `.\voice.cmd serve` 时，通过 `SetConsoleCtrlHandler` 拦截关闭窗口、注销与关机事件并触发优雅停机与 `control` 运行标记清理，同时保留 `Ctrl+C` 在模型核验与服务阶段的即时中断能力。
+- Windows 前台运行 `.\voice.cmd serve` 时，通过 `SetConsoleCtrlHandler` 拦截关闭窗口事件（`CTRL_CLOSE_EVENT`）：服务就绪后触发优雅停机，初始化阶段直接按所有权清理 `control` 运行标记；不截获 `Ctrl+C`，保留 Python 原生中断路径，并修复 Windows 包装进程收到 `Ctrl+C` 时直接强杀子进程导致标记残留的问题。
 - `serve` 命令新增 `--open` 选项，启动前台服务后自动打开本地工作室页面，不影响默认后台启动行为。
 
 ## 0.3.1 · 安装前显示数据目录
