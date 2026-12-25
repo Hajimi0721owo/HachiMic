@@ -119,7 +119,7 @@ $line
 
 - 设备或驱动检测失败可手选 CPU。CUDA 不可用时检查 NVIDIA 驱动。遇到 DLL 错误先检查 [Microsoft Visual C++ x64 运行库](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)。遇到系统策略限制，请让管理员核实，勿关闭安全防护。
 - 下载中断后用相同方案重试。只有通过校验的完整文件才会启用。长路径、文件锁或权限错误可换到较短的本地路径，避免同步目录。新装默认使用 `%LOCALAPPDATA%\HachiMic`，识别到旧工作室时沿用 `%LOCALAPPDATA%\Voice Studio`。请保留 `voices` 和 `takes`。可在首次启动前用 `VOICE_HOME` 选择源码目录以外的个人目录。
-- 网页打不开时先运行 `.\voice.cmd status --json`。若宿主回收了后台进程，在自己的终端执行 `.\voice.cmd serve`，保留窗口。端口冲突可在同一终端设置 `VOICE_PORT` 后启动。请勿在多个端口同时使用同一数据目录。
+- 网页打不开时先运行 `.\voice.cmd status --json`。若宿主回收了后台进程，或希望关闭终端窗口时自动停止服务并清理运行标记，可在自己的终端执行 `.\voice.cmd serve`（加 `--open` 会自动打开浏览器），保留窗口。端口冲突可在同一终端设置 `VOICE_PORT` 后启动。请勿在多个端口同时使用同一数据目录。
 
 ## 依赖依据
 
