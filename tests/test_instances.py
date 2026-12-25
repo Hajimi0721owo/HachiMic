@@ -340,14 +340,31 @@ class InstanceChecks(TestCase):
             self.assertFalse(token_path.exists())
 
     def test_serve_open_browser_uses_expected_route_and_cleans_marker(self):
+        import http.client
+        import json
+
         opened = []
+        srv_box = []
+        entered_serve = server.threading.Event()
+        browser_started = server.threading.Event()
+        release_browser = server.threading.Event()
+        orig_serve_forever = server.LocalServer.serve_forever
         studio_mock = Mock()
         studio_mock.status.return_value = {"tts": True, "voices": []}
 
-        def stop_immediately(srv, poll_interval=0.5):
-            return
+        def tracked_serve_forever(srv, poll_interval=0.5):
+            srv_box.append(srv)
+            entered_serve.set()
+            return orig_serve_forever(srv, poll_interval=0.01)
+
+        def blocking_open(url):
+            opened.append(url)
+            browser_started.set()
+            release_browser.wait(3)
+            return True
 
         with ExitStack() as stack:
+            stack.callback(release_browser.set)
             home = Path(stack.enter_context(TemporaryDirectory()))
             token_path = home / "control"
             stack.enter_context(patch.object(server, "HOME", home))
@@ -356,9 +373,27 @@ class InstanceChecks(TestCase):
             stack.enter_context(patch.object(server, "WINDOWS", False))
             stack.enter_context(patch.object(server, "Studio", return_value=studio_mock))
             stack.enter_context(patch.object(server.signal, "signal"))
-            stack.enter_context(patch.object(server.LocalServer, "serve_forever", stop_immediately))
-            stack.enter_context(patch.object(server.webbrowser, "open", side_effect=opened.append))
+            stack.enter_context(patch.object(server.LocalServer, "serve_forever", tracked_serve_forever))
+            stack.enter_context(patch.object(server.webbrowser, "open", side_effect=blocking_open))
 
-            server.run(open_browser=True)
+            runner = Thread(target=server.run, kwargs={"open_browser": True}, daemon=True)
+            runner.start()
+            self.assertTrue(entered_serve.wait(3))
+            self.assertTrue(browser_started.wait(3))
+            self.assertFalse(release_browser.is_set())
+
+            conn = http.client.HTTPConnection("127.0.0.1", srv_box[0].server_port, timeout=2)
+            try:
+                conn.request("GET", "/api/status", headers={"Host": server.ADDRESS, "X-Voice-Studio": "1"})
+                resp = conn.getresponse()
+                body = resp.read()
+                self.assertEqual(resp.status, 200)
+                self.assertEqual(json.loads(body), {"tts": True, "voices": []})
+            finally:
+                conn.close()
+
+            srv_box[0].shutdown()
+            runner.join(3)
+            self.assertFalse(runner.is_alive())
             self.assertEqual(opened, [server.URL + "/voices?new"])
             self.assertFalse(token_path.exists())

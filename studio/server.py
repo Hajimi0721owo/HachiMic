@@ -282,13 +282,22 @@ def run(*, open_browser=False):
                     server.server_activate()
                     signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
                     print(f"HachiMic 哈基麦 · {URL}", flush=True)
+                    first_url = None
                     if open_browser:
                         info = server.studio.status()
-                        webbrowser.open(URL + ("/voices?new" if info["tts"] and not info["voices"] else "/"))
+                        first_url = URL + ("/voices?new" if info["tts"] and not info["voices"] else "/")
                     with state_lock:
                         if state["stopping"]:
                             return
                         state["serving"] = True
+                    if first_url is not None:
+                        def _open_browser(target):
+                            try:
+                                webbrowser.open(target)
+                            except (OSError, webbrowser.Error) as error:
+                                logging.warning("Open browser failed (%s)", type(error).__name__)
+
+                        threading.Thread(target=_open_browser, args=(first_url,), daemon=True).start()
                     server.serve_forever(poll_interval=0.25)
                 finally:
                     with state_lock:
