@@ -44,6 +44,8 @@ def parser():
         if name == "install":
             sub.add_argument("--source", choices=["huggingface", "modelscope"], default="huggingface")
             sub.add_argument("--yes", action="store_true", help="已确认安装计划")
+        if name == "serve":
+            sub.add_argument("--open", action="store_true", help="启动后自动打开浏览器")
         if name in {"say", "speak", "verify", "batch"}:
             sub.add_argument("--voice", required=WINDOWS, help="音色 ID，随附哈基米为 kimi，其他音色见 voice list")
         if name == "verify":
@@ -230,11 +232,13 @@ def execute(args):
             raise StudioError(f"请先执行 {COMMAND} plan 和 {COMMAND} install。")
         if not Path(sys.prefix).samefile(runtime.parents[1]):
             worker = [str(runtime), "-I", "-Bu", "-X", "utf8", str(ROOT / "launcher.py"), "serve"]
+            if args.open:
+                worker.append("--open")
             if WINDOWS:
                 sys.exit(subprocess.call(worker))
             os.execv(runtime, worker)
         from .server import run
-        return run()
+        return run(open_browser=args.open)
     if command == "stop":
         return client.stop()
     if command == "status":

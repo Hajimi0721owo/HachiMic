@@ -1,5 +1,7 @@
 """Loopback-only HTTP, no cookies or permissive cross-origin access."""
 import base64
+from contextlib import contextmanager
+import ctypes
 import hmac
 import json
 import logging
@@ -9,6 +11,7 @@ import signal
 import socket
 import threading
 import time
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
@@ -182,7 +185,35 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(0.025)
 
 
-def run():
+@contextmanager
+def _windows_console_shutdown(server, finished):
+    if not WINDOWS:
+        yield
+        return
+    kernel32 = getattr(getattr(ctypes, "windll", None), "kernel32", None)
+    if kernel32 is None:
+        yield
+        return
+    handler_type = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_uint)
+
+    def _on_ctrl(ctrl_type):
+        # 0: CTRL_C, 1: CTRL_BREAK, 2: CTRL_CLOSE, 5: CTRL_LOGOFF, 6: CTRL_SHUTDOWN
+        if ctrl_type not in (0, 1, 2, 5, 6):
+            return False
+        threading.Thread(target=server.shutdown, daemon=True).start()
+        finished.wait(4.0)
+        return True
+
+    callback = handler_type(_on_ctrl)
+    registered = bool(kernel32.SetConsoleCtrlHandler(callback, True))
+    try:
+        yield
+    finally:
+        if registered:
+            kernel32.SetConsoleCtrlHandler(callback, False)
+
+
+def run(*, open_browser=False):
     os.umask(0o077)
     private_dir(HOME)
     with LocalServer(defer_listen=True) as server:
@@ -190,17 +221,23 @@ def run():
             marker = TOKEN.open("x", encoding="ascii")
         except FileExistsError:
             raise StudioError("此目录已有工作室运行标记。请核对 VOICE_HOME 和 VOICE_PORT。") from None
-        try:
-            with marker:
-                marker.write(server.token)
-            # Model verification may take a while. Reserve the port without accepting probes.
-            server.studio = Studio()
-            server.server_activate()
-            signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
-            print(f"HachiMic 哈基麦 · {URL}", flush=True)
-            server.serve_forever(poll_interval=0.25)
-        except KeyboardInterrupt:
-            pass
-        finally:
-            if TOKEN.is_file() and TOKEN.read_text(encoding="ascii") == server.token:
-                TOKEN.unlink()
+        finished = threading.Event()
+        with _windows_console_shutdown(server, finished):
+            try:
+                with marker:
+                    marker.write(server.token)
+                # Model verification may take a while. Reserve the port without accepting probes.
+                server.studio = Studio()
+                server.server_activate()
+                signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())
+                print(f"HachiMic 哈基麦 · {URL}", flush=True)
+                if open_browser:
+                    info = server.studio.status()
+                    webbrowser.open(URL + ("/voices?new" if info["tts"] and not info["voices"] else "/"))
+                server.serve_forever(poll_interval=0.25)
+            except KeyboardInterrupt:
+                pass
+            finally:
+                if TOKEN.is_file() and TOKEN.read_text(encoding="ascii") == server.token:
+                    TOKEN.unlink()
+                finished.set()

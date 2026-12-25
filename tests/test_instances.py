@@ -127,3 +127,43 @@ class InstanceChecks(TestCase):
                 self.assertEqual(client.start(), {"app": "voice-studio"})
             self.process.assert_called_once()
             self.assertGreater(clock.monotonic(), 4)
+
+    def test_windows_console_close_triggers_shutdown_and_cleans_marker(self):
+        registered = []
+        removed = []
+
+        class FakeKernel32:
+            def SetConsoleCtrlHandler(self, callback, add):
+                if add:
+                    registered.append(callback)
+                else:
+                    removed.append(callback)
+                return 1
+
+        fake_windll = Mock(kernel32=FakeKernel32())
+        with ExitStack() as stack:
+            home = Path(stack.enter_context(TemporaryDirectory()))
+            token_path = home / "control"
+            stack.enter_context(patch.object(server, "HOME", home))
+            stack.enter_context(patch.object(server, "TOKEN", token_path))
+            stack.enter_context(patch.object(server, "PORT", 0))
+            stack.enter_context(patch.object(server, "WINDOWS", True))
+            stack.enter_context(patch.object(server, "Studio", return_value=Mock()))
+            stack.enter_context(patch.object(server.signal, "signal"))
+            stack.enter_context(patch.object(server.ctypes, "WINFUNCTYPE", lambda *_: (lambda fn: fn), create=True))
+            stack.enter_context(patch.object(server.ctypes, "windll", fake_windll, create=True))
+
+            runner = Thread(target=server.run, daemon=True)
+            runner.start()
+            for _ in range(100):
+                if registered and token_path.is_file():
+                    break
+                server.time.sleep(0.02)
+            self.assertEqual(len(registered), 1)
+            self.assertTrue(token_path.is_file())
+            self.assertFalse(registered[0](99))
+            self.assertTrue(registered[0](2))  # CTRL_CLOSE_EVENT
+            runner.join(3)
+            self.assertFalse(runner.is_alive())
+            self.assertFalse(token_path.exists())
+            self.assertEqual(len(removed), 1)
