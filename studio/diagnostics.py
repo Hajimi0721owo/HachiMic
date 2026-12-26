@@ -16,7 +16,9 @@ def smoke(profile, asr):
     """Use a new interpreter so even import-time paths point to the throwaway home."""
     if not WINDOWS or profile not in CATALOG["profiles"]:
         raise StudioError("Windows 运行环境自检需要明确选择 --profile。")
+    from .windows_runtime import require_windows
     models.reject_custom_wheel_sources()
+    require_windows()
     with tempfile.TemporaryDirectory(prefix="Voice Studio check ", ignore_cleanup_errors=True) as tmp:
         with socket.socket() as available:
             available.bind(("127.0.0.1", 0))

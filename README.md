@@ -42,12 +42,15 @@
 
 下载完整源码并解压。确认安装前会显示数据目录。新装默认使用 `HachiMic`，识别到旧工作室时沿用 `Voice Studio`。只删除解压的文件夹会保留模型和音色。[查看路径和卸载方法](docs/deployment.md#下次打开停止和卸载)
 
+**升级已有工作室**　等任务结束，退出朗读，用旧版入口停止工作室。将新版解压到新文件夹，从那里启动，沿用原数据目录和端口（包括自定义的 `VOICE_HOME` 和 `VOICE_PORT`）。请保留 `voices/`、`takes/` 和原配置，这样可以继续使用自定义音色和配音历史。试用过朗读的用户还需同步更新前台程序，并核对项目中 Stop 命令的脚本路径。旧版朗读遗留的临时 WAV 不会自动删除。
+
 下表仅列配音模型。语音提问和自动听写另需约 **240 MB** 的模型。[查看含依赖的下载量与建议预留空间](docs/deployment.md#选你需要的功能)。
 
 | 设备 | 配音方案 | 模型大小 |
 | :--- | :--- | ---: |
 | [Apple 芯片 Mac](docs/usage.md#apple-芯片-mac) | MLX 1.7B | 4.54 GB |
 | [Windows 11 x64](docs/windows.md) 预览版 | CPU 或 CUDA 0.6B | 2.52 GB |
+| [Windows 10 22H2 x64](docs/windows.md) 实验兼容 · 19045 | CPU 0.6B | 2.52 GB |
 
 <details>
 <summary><strong>Mac</strong>　双击「安装声音工作室.command」</summary>
@@ -71,7 +74,7 @@
 <details>
 <summary><strong>Windows</strong>　双击 voice.cmd</summary>
 
-没有 Python 也能先检查设备。普通电脑先用 CPU 0.6B，兼容的 NVIDIA 显卡建议试 CUDA 0.6B。两者的模型大小相同，运行环境另计。[Windows 快速入门](docs/windows.md)
+没有 Python 也能先检查设备。普通电脑先用 CPU 0.6B，Windows 11 搭配兼容的 NVIDIA 显卡可试 CUDA 0.6B。两者的模型大小相同，运行环境另计。[Windows 快速入门](docs/windows.md)
 
 </details>
 
@@ -79,6 +82,7 @@
 <summary><strong>设备实测</strong>　已验证的机型和限制</summary>
 
 - **Mac**　Apple M5、16 GB 上测过 MLX 1.7B 合成、听写、分句导出和本机 CLI 固定回复。
+- **Windows 10**　社区反馈 22H2 x64（19045）可用 CPU 0.6B。CUDA、更早版本和完整安装流程未验证。
 - **Windows CPU**　Windows Server 2025 x64 上测过 0.6B 短句合成与导出。普通 Windows 11 办公本的速度待测。
 - **Windows NVIDIA**　Windows 11、RTX 3060 Laptop 6 GiB 上测过 0.6B 加速、网页试听、打断与导出。Windows 1.7B 和其他显卡待测。
 
@@ -146,6 +150,22 @@
 <p align="center">
   <img src="docs/privacy.svg" width="100%" alt="本地隐私边界：参考录音、声纹与本地模型推理不离机，仅用户确认发送的纯文字可接入 AI Agent">
 </p>
+
+Safari 会等整段合成后再播放。若浏览器拦截自动播放，点消息旁的扬声器即可。Mac Safari 26.3 用预先合成的 WAV 验证了取消、打断和重播。手机端尚未验收。
+
+只想听 Codex 的回复？[实验性朗读示例](docs/codex-voice.md)**默认关闭**。手动授权一个项目中的一个会话，最长 15 分钟，只读以「朗读：」开头的最终短答。模型常驻和流式播放可分别开启。过滤可能漏掉隐私，请只用于非敏感会话。
+
+在 Apple 芯片 Mac 上使用 MLX 1.7B 测试时，首句和第二句都在整句合成完成前向内存接收器送出了音频。Windows 11 使用随附音色时可能等整句生成完再播。原生 Stop 自动触发和新版朗读的实际听感尚未验证。
+
+## 社区贡献
+
+感谢以下朋友分享问题、方案和实测经验。我们据此在 HachiMic 中独立实现了相关功能，未合并这三份 PR。
+
+- [@tiramisu-sama](https://github.com/tiramisu-sama) · [#1](https://github.com/Hajimi0721owo/HachiMic/pull/1) 反馈 Safari 对话无声，提出兼容播放方案。
+- [@Laolai66](https://github.com/Laolai66) · [#4](https://github.com/Hajimi0721owo/HachiMic/pull/4) 建议支持 Windows 10，分享 22H2 x64 上 CPU 0.6B 的实测结果。
+- [@vvv017](https://github.com/vvv017) · [#5](https://github.com/Hajimi0721owo/HachiMic/pull/5) 为 Windows 上的 Codex、Dot 和 Antigravity 提出自动朗读方案。
+
+如想补充署名或实测范围，欢迎自愿提交只改 README 的文档 PR。这里的致谢与 GitHub 自动生成的 Contributors 名单相互独立。
 
 ## 许可与声音权利
 

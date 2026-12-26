@@ -74,20 +74,25 @@ class Recognition:
         self.decoder = None
         self.lock = threading.Lock()
 
-    def hear(self, pcm):
+    def hear(self, pcm, *, temporary=False):
         if not self.folder:
             raise StudioError("尚未安装听写模型。")
         if len(pcm) < RATE // 2:
             raise StudioError("录音太短，请再说一次。")
         with self.lock:
-            if not self.decoder:
+            decoder = self.decoder
+            if not decoder:
                 import sherpa_onnx
-                self.decoder = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+                decoder = sherpa_onnx.OfflineRecognizer.from_sense_voice(
                     model=str(self.folder / "model.int8.onnx"),
                     tokens=str(self.folder / "tokens.txt"),
                     num_threads=3, language="auto", use_itn=True, provider="cpu"
                 )
-            stream = self.decoder.create_stream()
+                # A one-off reader check can borrow an existing decoder without
+                # making a cold dictation model permanent.
+                if not temporary:
+                    self.decoder = decoder
+            stream = decoder.create_stream()
             stream.accept_waveform(16000, resample_poly(audio.samples(pcm), 2, 3))
-            self.decoder.decode_stream(stream)
+            decoder.decode_stream(stream)
             return stream.result.text.strip()

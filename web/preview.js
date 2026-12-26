@@ -1,14 +1,19 @@
 import { session } from './ui.js'
 
+export function isSafari({ vendor, userAgent } = navigator) {
+  return vendor === 'Apple Computer, Inc.' && /Version\/.*Safari\//.test(userAgent)
+    && !/CriOS|FxiOS|EdgiOS|OPiOS|Chrome|Chromium/.test(userAgent)
+}
+
 const key = 'voice-stream-preview'
 
 export function streaming() {
-  return session.info.cuda_preview && sessionStorage.getItem(key) === 'on'
+  return !isSafari() && session.info.cuda_preview && sessionStorage.getItem(key) === 'on'
 }
 
 // A tab remembers its own choice. The server decides eligibility for every job.
 export function previewOption(anchor, stop, rate = null) {
-  if (!session.info.cuda_preview) return
+  if (isSafari() || !session.info.cuda_preview) return
   const row = document.createElement('div')
   row.className = 'preview-option'
   row.innerHTML = `<label><input type="checkbox" role="switch" aria-describedby="preview-detail">

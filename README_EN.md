@@ -47,12 +47,15 @@ or auto-play audio.
 
 Download and extract the full source archive. Setup shows the data directory before you confirm. Fresh installs default to `HachiMic`, while existing studios keep `Voice Studio`. Deleting only the extracted folder preserves your models and voices. [Paths & uninstall guide (ZH)](docs/deployment.md#下次打开停止和卸载)
 
+**Upgrading an existing studio**　Let active jobs finish, exit the reader and stop the studio from the old folder. Extract the new version to a separate folder and start it with the same data directory and port, including any custom `VOICE_HOME` and `VOICE_PORT`. Keep `voices/`, `takes/` and your settings to retain custom voices and dubbing history. If you tried the reader, update it alongside the studio and check the script path in your project's Stop hook. Temporary WAV files left by earlier reader builds are kept untouched.
+
 The table below lists TTS models only. Voice input and automatic transcription require an extra **~240 MB** ASR model. [Full download & disk budget including runtime dependencies (ZH)](docs/deployment.md#选你需要的功能)
 
 | Platform | Synthesis Backend | Model Size |
 | :--- | :--- | ---: |
 | [Apple Silicon Mac](docs/usage.md#apple-芯片-mac) | MLX 1.7B | 4.54 GB |
 | [Windows 11 x64](docs/windows.md) Preview | CPU or CUDA 0.6B | 2.52 GB |
+| [Windows 10 22H2 x64](docs/windows.md) Experimental · 19045 | CPU 0.6B | 2.52 GB |
 
 <details>
 <summary><strong>Mac</strong>　Double-click <code>安装声音工作室.command</code></summary>
@@ -76,7 +79,7 @@ You can check the hardware and download budget even without Python or `uv` insta
 <details>
 <summary><strong>Windows</strong>　Double-click <code>voice.cmd</code></summary>
 
-Check hardware compatibility even before installing Python. Standard PCs can start with CPU 0.6B; compatible NVIDIA GPUs can try CUDA 0.6B (with built-in CUDA Graph acceleration). Both share the same model size; runtime dependencies are counted separately. [Windows quickstart (ZH)](docs/windows.md)
+Check hardware compatibility even before installing Python. Standard PCs can start with CPU 0.6B; Windows 11 users with compatible NVIDIA GPUs can try CUDA 0.6B (with built-in CUDA Graph acceleration). Both share the same model size; runtime dependencies are counted separately. [Windows quickstart (ZH)](docs/windows.md)
 
 </details>
 
@@ -84,6 +87,7 @@ Check hardware compatibility even before installing Python. Standard PCs can sta
 <summary><strong>Tested Hardware</strong>　Verified machines & current limits</summary>
 
 - **Mac**　Verified MLX 1.7B synthesis, transcription, per-line export, and local CLI replies on Apple M5 (16 GB).
+- **Windows 10**　Community report only, 22H2 x64 build 19045 with CPU 0.6B. CUDA, older builds and end-to-end installation remain unverified.
 - **Windows CPU**　Verified 0.6B short-sentence synthesis and export on Windows Server 2025 x64. Standard Windows 11 laptops are not benchmarked yet.
 - **Windows NVIDIA**　Verified 0.6B CUDA Graph acceleration, streaming preview, interruption, and export on Windows 11 with RTX 3060 Laptop (6 GiB). Windows 1.7B and other GPUs remain untested.
 
@@ -151,6 +155,22 @@ Speech synthesis and transcription run 100% locally on your machine. Replies com
 <p align="center">
   <img src="docs/privacy.svg" width="100%" alt="Local privacy boundary: voice recordings, voiceprints, and local synthesis never leave your computer; only confirmed chat text crosses to your AI agent.">
 </p>
+
+Safari waits for the complete reply. If autoplay is blocked, click the speaker next to the message. We verified cancellation, interruption and replay in Safari 26.3 on Mac using a pre-generated WAV. Mobile devices remain untested for this release.
+
+The [experimental Codex reader (ZH)](docs/codex-voice.md) is **off by default**. You can authorize one session in one project for up to 15 minutes. Only short final replies starting with `朗读：` are eligible. Model preloading and streaming are separate opt-ins. Filters can miss private details, so use it only in non-sensitive sessions.
+
+On Apple Silicon, MLX 1.7B delivered audio to an in-memory receiver before synthesis finished for both a first and a follow-up reply. On Windows 11 the bundled voice may need the full reply before playback. Native Stop hook triggering and listening quality with the new reader remain unverified.
+
+## Community contributions
+
+Thank you to the people whose reports and proposals informed our own implementations. We wrote the changes independently without merging these three pull requests.
+
+- [@tiramisu-sama](https://github.com/tiramisu-sama) · [#1](https://github.com/Hajimi0721owo/HachiMic/pull/1) reported silent Safari playback and proposed a compatibility fix.
+- [@Laolai66](https://github.com/Laolai66) · [#4](https://github.com/Hajimi0721owo/HachiMic/pull/4) proposed Windows 10 support and reported CPU 0.6B results on 22H2 x64.
+- [@vvv017](https://github.com/vvv017) · [#5](https://github.com/Hajimi0721owo/HachiMic/pull/5) proposed Windows read-aloud workflows for Codex, Dot and Antigravity.
+
+You’re welcome to clarify your credit or test setup in a README-only PR. This is optional and separate from GitHub’s Contributors list.
 
 ## License & Voice Rights
 

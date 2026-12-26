@@ -50,7 +50,9 @@ def verify_instance(connection):
 def request(route, data=None, binary=False):
     validate_home(HOME)
     # Direct loopback, no environment proxies, redirects or automatic reconnect after proof.
-    connection = HTTPConnection("127.0.0.1", PORT, timeout=4)
+    # Do not let queued audio outlive an unresponsive foreground reader.
+    chunk = route == "reading" and data and data.get("op") == "chunk"
+    connection = HTTPConnection("127.0.0.1", PORT, timeout=1 if chunk else 4)
     connection.auto_open = False
     try:
         try:
@@ -60,9 +62,9 @@ def request(route, data=None, binary=False):
         except ConnectionRefusedError:
             raise NotRunning(f"工作室尚未启动，请先运行 {COMMAND} start。") from None
         control = verify_instance(connection)
-        connection.sock.settimeout(90)
+        connection.sock.settimeout(1 if chunk else 90)
         headers = {"X-Voice-Studio": "1", "Content-Type": "application/json", "Connection": "close"}
-        if route in {"shutdown", "listen", "reply"}:
+        if route in {"reading", "shutdown", "listen", "reply"}:
             headers["X-Voice-Control"] = control
         body = json.dumps(data).encode() if data is not None else None
         connection.request("POST" if body else "GET", "/api/" + route, body=body, headers=headers)

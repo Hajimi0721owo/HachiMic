@@ -40,6 +40,7 @@ class LocalServer(ThreadingHTTPServer):
 
     def service_actions(self):
         self.studio.bridge.expire()
+        self.studio.reader.expire()
         self.studio.renders.expire_drafts()
 
 
@@ -145,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_data(file.read_bytes(), TYPES[file.suffix])
 
     def post(self, route, data):
-        if route in {"shutdown", "reply", "listen"}:
+        if route in {"reading", "shutdown", "reply", "listen"}:
             if not hmac.compare_digest(self.headers.get("X-Voice-Control", ""), self.server.token):
                 return self.send_error(403)
             if route == "shutdown":

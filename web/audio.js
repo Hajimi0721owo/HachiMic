@@ -1,5 +1,5 @@
 import { api, wait, requestSound, notify, icon, session } from './ui.js'
-import { streaming } from './preview.js'
+import { isSafari, streaming } from './preview.js'
 
 let context
 export function unlock() {
@@ -139,7 +139,10 @@ export class Capture {
 export class Render {
   async cancel() {
     this.cancelled = true
-    if (this.job) await api('cancel', { id: this.job.id })
+    if (this.job && !this.cancelSent) {
+      this.cancelSent = true
+      await api('cancel', { id: this.job.id })
+    }
   }
 
   async run(options, update = () => {}) {
@@ -225,7 +228,7 @@ export class Preview {
     if (wasPlaying && this.waitForClick) return this.startPlayer(this.ticket)
     this.stop()
     if (wasPlaying) return
-    unlock()
+    if (!isSafari()) unlock()
     const ticket = Symbol()
     this.ticket = ticket
     this.button = button

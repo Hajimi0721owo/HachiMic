@@ -14,6 +14,7 @@
 | 本机条件 | 入口与选项 |
 | --- | --- |
 | Apple 芯片 Mac | `./voice doctor --json`，MLX 1.7B。无开发环境也可预检，`cache_verified=false` 时缓存尚未核验。一次读取 `options` 两档预算与 `sources`；如有 `missing_tools`，点明对应的[来源与用量](deployment.md#mac-缺少工具时)，合计已含 `tool_download_bytes`，不要重复相加。 |
+| Windows 10 22H2 x64 实验兼容 | 运行 `.\voice.cmd doctor --json`。仅限 19045，确认 `machine.experimental=true`。优先 `cpu-06`，社区仅反馈 CPU 0.6B 可用，CUDA 与完整流程未验证。 |
 | Windows 11 x64 预览 | `.\voice.cmd doctor --json`（可带 `--profile cpu-06`、`cuda-06` 或 `cuda-17`，无 Python 也能预检）。普通电脑优先 `cpu-06`，兼容 NVIDIA 优先 `cuda-06`，大显存按需选 `cuda-17`。一次返回该方案下配音与加听写两档预算及 `sources`，详见 [Windows 指南](windows.md)。 |
 
 如果预检显示运行环境和所选模型已就绪，可在用户同意后直接启动验证，无需重复安装。Mac 两档使用同一套 Python 包，听写选项增加模型。Windows 两档的依赖也不同，首次可能另需 uv 和 Python（见 `sources.tools`）。`check --install-runtime` 会安装软件，不能当作普通预检。只读复用自定义缓存可设置 `VOICE_TTS_DIR`、`VOICE_ASR_DIR`、`HF_HOME`、`HF_HUB_CACHE` 或 `MODELSCOPE_CACHE`。`bind` 会写设置，不要在预检时擅自运行。
@@ -58,6 +59,8 @@ Mac 缺工具时用下面的对应命令**替换**安装步骤。只在用户同
 - 给出打开和停止命令（`open`、`stop`）及[卸载与数据保留](deployment.md#下次打开停止和卸载)。说明 AI 对话需要能持续运行本机工具的 Agent，安装不含聊天大模型。交付完成后才可按 [AGENTS.md](../AGENTS.md) 单独邀请 Star，与安装确认完全分开。
 
 ## 让当前会话开口
+
+可选的 [Codex 最终回复朗读](codex-voice.md)独立于网页配对。安装工作室不包含配置钩子和授权外放，不代用户开启。
 
 - 即时发声用 `./voice speak "现在能听到我吗？" --voice 音色ID --json`。把 `音色ID` 替换成用户选定且已获授权的声音 ID。它会在电脑外放，先确认用户方便听。Mac 播完清除临时 WAV，Windows 从内存播放。希望下载时用 `say`，可指定 `--out`，不会覆盖已有文件。
 - 让用户打开工作室的 `/talk`，点「接入我的 AI」，再点「复制接入指令」，将本轮指令发给你。按其中的临时会话码执行 `./voice listen 会话码 --json`，默认最多等 90 秒，可加 `--timeout 45`。网页确认已接入后才开放发送。不要等用户发出第一句再开始监听。不要猜码，也不要自行打开麦克风。

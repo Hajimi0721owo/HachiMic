@@ -11,6 +11,7 @@ from . import audio
 from .archive import check_id
 from .engine import create_speech
 from .library import validate_text
+from .reading import Reader
 from .settings import HOME, RATE, StudioError
 
 
@@ -33,6 +34,17 @@ class Job:
     completed: float = 0
     audio: bytearray = field(default_factory=bytearray)
     preview_audio: bytearray | None = None
+    reader: Reader | None = field(default=None, repr=False)
+    cold: bool = False
+
+    def append(self, buffer, chunk):
+        if self.reader is None:
+            buffer.extend(chunk)
+            return
+        # Revocation and the last cancellation check before each write are atomic.
+        with self.reader.lock:
+            self.check()
+            buffer.extend(chunk)
 
     @property
     def playback(self):
@@ -63,17 +75,63 @@ class Renders:
         self.lock = threading.Lock()
         self.pending = queue.Queue(maxsize=16)
         self.warming = False
+        self.reader_owner = None
+        self.release_requested = False
         self.thread = threading.Thread(target=self._worker, name=f"voice-{device}", daemon=True)
         self.thread.start()
 
-    def warmup(self):
-        # Load in the same worker that owns inference. No microphone or render is started.
+    def warmup(self, *, reader=None):
+        # The listener can only release a cold engine it requested. Any unrelated
+        # use transfers it back to the studio, including a concurrent web warmup.
         with self.lock:
+            if reader is None:
+                self.reader_owner = None
+                self.release_requested = False
+            elif self.release_requested:
+                self.reader_owner = reader
+                self.release_requested = False
+            elif self.engine or self.warming or self.pending.unfinished_tasks:
+                return "shared"
             if self.folder and not self.engine and not self.warming and self.pending.empty():
+                self.reader_owner = reader
                 self.warming = True
                 self.pending.put_nowait(None)
+            return "owned" if reader is not None else "shared"
 
-    def submit(self, body):
+    def release_reader(self, owner):
+        with self.lock:
+            if owner and self.reader_owner == owner:
+                self.release_requested = True
+
+    def _release_engine(self):
+        # Run on the inference thread, outside the queue lock and between jobs.
+        with self.lock:
+            if not self.release_requested or self.warming:
+                return
+            engine, self.engine = self.engine, None
+            self.reader_owner = None
+            self.release_requested = False
+        if engine is None:
+            return
+        import gc
+        mx = getattr(engine, "mx", None)
+        torch = getattr(engine, "torch", None)
+        try:
+            if engine.current:
+                engine.forget()
+        except Exception as error:
+            logging.warning("Model reset failed (%s)", type(error).__name__)
+        del engine
+        try:
+            gc.collect()  # CUDA preview and its engine can hold each other.
+            if mx is not None:
+                mx.clear_cache()
+            if self.device == "cuda" and torch is not None:
+                torch.cuda.empty_cache()
+        except Exception as error:
+            logging.warning("Model cache cleanup failed (%s)", type(error).__name__)
+
+    def submit(self, body, *, reader=None):
         if not self.folder:
             raise StudioError("请先安装声音合成模型。")
         key = body["voice"]
@@ -86,7 +144,9 @@ class Renders:
         transcript = body.get("transcript", "")
         transient = key.startswith("draft-") or body.get("temporary") is True
         text = validate_text(body["text"], 300)
-        job = Job(key, text, speed, seed, transcript, transient)
+        if reader is not None and (not transient or speed != 1 or "batch" in body):
+            raise StudioError("朗读仅支持原速临时任务。")
+        job = Job(key, text, speed, seed, transcript, transient, reader=reader)
         if (self.device == "cuda" and body.get("stream_preview") is True
                 and body.get("temporary") is True and speed == 1 and not key.startswith("draft-")
                 and "batch" not in body):
@@ -105,7 +165,18 @@ class Renders:
             if self.pending.full():
                 raise StudioError("正在配音的任务较多，请稍后再试。")
             self.library.get(key, transcript)
-            self.jobs[job.id] = job
+            owner = reader.owner if reader is not None else None
+            if reader is None or self.release_requested:
+                # A new consumer takes over before the worker has retired the model.
+                self.reader_owner = owner
+                self.release_requested = False
+            elif self.engine is None and not self.warming and not self.pending.unfinished_tasks:
+                self.reader_owner = owner
+            if reader is None:
+                self.jobs[job.id] = job
+            elif self.device == "mlx":
+                # Loading weights alone doesn't populate the voice's reference cache.
+                job.cold = getattr(self.engine, "current", None) != key
             self.pending.put_nowait(job)
         return job
 
@@ -135,6 +206,8 @@ class Renders:
                         job.clear_audio()
 
     def _collect(self):
+        if self.release_requested:
+            self._release_engine()
         with self.lock:
             for job in list(self.jobs.values()):
                 if not job.done.is_set():
@@ -157,7 +230,7 @@ class Renders:
                 continue
             if job is None:
                 try:
-                    if self.engine is None:
+                    if self.engine is None and not self.release_requested:
                         self.engine = create_speech(self.folder, self.device)
                 except Exception as error:
                     logging.warning("Warmup failed (%s)", type(error).__name__)
@@ -171,14 +244,19 @@ class Renders:
                 job.state = "cancelled"
             except StudioError as error:
                 job.state = "failed"
-                job.error = str(error)
+                if job.reader is None:
+                    job.error = str(error)
             except Exception as error:
                 logging.error("Synthesis failed (%s)", type(error).__name__)
                 job.state = "failed"
-                job.error = "合成失败，请核对模型、可用内存和录音后再试。"
+                if job.reader is None:
+                    job.error = "合成失败，请核对模型、可用内存和录音后再试。"
             finally:
                 if job.state != "done":
-                    job.clear_audio()
+                    if job.reader is None:
+                        job.clear_audio()
+                    else:
+                        job.reader.failed(job)
                 job.completed = time.monotonic()
                 job.done.set()
                 self.pending.task_done()
@@ -198,7 +276,7 @@ class Renders:
                 if not chunk:
                     return
                 timing.setdefault("playable_ms", elapsed)
-            playback.extend(chunk)
+            job.append(playback, chunk)
             if len(playback) > RATE * 2 * 120:
                 raise StudioError("单段太长，请分句生成。")
 
@@ -209,7 +287,7 @@ class Renders:
             original = audio.trim_start(complete)
             if not original or len(job.audio) + len(original) > RATE * 2 * 120:
                 raise StudioError("试听音频无效或过长，请缩短文稿后重试。")
-            job.audio.extend(original)
+            job.append(job.audio, original)
             if streamed:
                 timing["delivery"] = "stream"
         else:
@@ -220,7 +298,7 @@ class Renders:
             finally:
                 stream.close()
             if job.preview_audio is not None:
-                job.audio.extend(playback[start:])
+                job.append(job.audio, playback[start:])
         if len(playback) == start:
             raise StudioError("没有生成清晰的声音，请调整文稿或参考录音。")
         # Once a sample is sent, its offset must not change for the stream reader.
@@ -243,23 +321,29 @@ class Renders:
             job.check()
             if index:
                 pause = bytes(RATE * 2 * 180 // 1000)
-                job.audio.extend(pause)
+                job.append(job.audio, pause)
                 if job.preview_audio is not None:
-                    job.preview_audio.extend(pause)
+                    job.append(job.preview_audio, pause)
             self._segment(job, voice, section, job.seed + index, timing)
         job.check()
         infer_ms = round((time.monotonic() - started) * 1000)
         if job.speed != 1:
             job.audio[:] = audio.tempo(job.audio, job.speed)
         job.state = "checking"
+        # NumPy may hold an exported view. Never let it pin the revocable bytearray.
+        pcm = bytes(job.audio) if job.reader is not None else job.audio
         heard = None
         if self.recognition.folder:
             try:
-                heard = self.recognition.hear(job.audio)
+                if job.reader is not None:
+                    heard = self.recognition.hear(pcm, temporary=True)
+                else:
+                    heard = self.recognition.hear(pcm)
             except Exception as error:
                 logging.warning("Optional transcription failed (%s)", type(error).__name__)
-        warnings = audio.quality(job.audio, job.text, heard)
-        duration = round(len(job.audio) / (2 * RATE), 3)
+        job.check()
+        warnings = audio.quality(pcm, job.text, heard)
+        duration = round(len(pcm) / (2 * RATE), 3)
         record = dict(id=job.id, text=job.text, voice=job.voice, name=voice.name,
                       seed=job.seed, speed=job.speed, duration=duration, heard=heard,
                       warnings=warnings, infer_ms=infer_ms, created=int(time.time()),
@@ -268,6 +352,10 @@ class Renders:
             record["batch"] = job.batch
         if self.device != "mlx":
             record.setdefault("delivery", "segment")
+        if job.reader is not None:
+            # Never acquire the reader lock while holding the render queue lock.
+            job.reader.finish(job, record)
+            return
         with self.lock:
             job.check()
             if voice.temporary:

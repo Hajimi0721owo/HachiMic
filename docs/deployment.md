@@ -12,7 +12,7 @@
 | --- | ---: | ---: |
 | Apple 芯片 Mac，已有 Python 3.12 和 uv | 4.70 / 8.30 GB | 4.94 / 8.54 GB |
 | Apple 芯片 Mac，两个工具都缺 | 4.75 / 8.60 GB | 4.98 / 8.84 GB |
-| Windows 11 x64 普通电脑 | 2.85 / 4.57 GB | 3.11 / 4.86 GB |
+| Windows 11 x64 或 Windows 10 22H2 x64（19045，实验兼容），CPU | 2.85 / 4.57 GB | 3.11 / 4.86 GB |
 | Windows 11 x64 兼容 NVIDIA，0.6B | 5.60 / 12.83 GB | 5.86 / 13.13 GB |
 | Windows 11 x64 兼容 NVIDIA，1.7B | 7.63 / 14.86 GB | 7.89 / 15.16 GB |
 

@@ -7,6 +7,7 @@ from .archive import Archive
 from .bridge import Bridge
 from .engine import Recognition
 from .library import Library, require_consent
+from .reading import Reader
 from .renders import Renders
 from .settings import CATALOG, GREETING, PHRASE, WINDOWS, StudioError, config
 
@@ -20,6 +21,7 @@ class Studio:
             self.preset_source = "missing"
         self.archive = Archive()
         self.bridge = Bridge()
+        self.reader = Reader()
         self.profile = settings.get("profile") if WINDOWS else "mlx"
         if WINDOWS and self.profile not in CATALOG["profiles"]:
             raise StudioError("请先用 voice.cmd 选择并安装本地配音方案。")
@@ -31,7 +33,7 @@ class Studio:
         self.recognition = Recognition(asr)
         self.renders = Renders(tts, self.library, self.archive, self.recognition, backend["device"])
 
-    def status(self):
+    def cuda_preview(self):
         stream_preview = False
         if WINDOWS and self.profile == "cuda-06" and self.renders.folder:
             from .torch_engine import preview_allowed
@@ -41,11 +43,14 @@ class Studio:
             else:
                 preview = getattr(engine, "preview", None)
                 stream_preview = bool(preview and preview.available)
+        return stream_preview
+
+    def status(self):
         return dict(app="voice-studio", version="0.1.0", tts=bool(self.renders.folder),
                     platform="windows" if WINDOWS else "mac", profile=self.profile,
                     cuda_graph=getattr(self.renders.engine, "cuda_graph", "off"),
                     main_graph=getattr(self.renders.engine, "main_graph", "off"),
-                    cuda_preview=stream_preview,
+                    cuda_preview=self.cuda_preview(),
                     delivery="segment" if WINDOWS else "stream",
                     render_timeout=900 if WINDOWS else 300,
                     loaded=self.renders.engine is not None, asr=bool(self.recognition.folder),
@@ -69,6 +74,11 @@ class Studio:
             return {"warming": self.renders.warming}
         if route == "review":
             return self.archive.review(data["id"])
+        if route == "reading":
+            if self.preset_source != "bundled" or not self.renders.folder:
+                raise StudioError("自动朗读仅支持已安装配音模型并使用随附预设的工作室。")
+            cuda = data.get("op") == "open" and data.get("stream") is True and self.cuda_preview()
+            return self.reader.handle(data, self.renders, cuda=cuda)
         if route == "render-bundled":
             # Check the live instance even if it restarted after the CLI read status.
             if self.preset_source != "bundled" or data.get("voice") != "kimi":

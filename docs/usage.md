@@ -7,6 +7,7 @@
 | 电脑 | 建议从这里开始 | 已经测过的范围 |
 | --- | --- | --- |
 | Apple 芯片 Mac | MLX 1.7B，模型约 4.54 GB | M5 16 GB 上做过合成、听写、分句导出与本机 CLI 对话测试 |
+| Windows 10 22H2 x64（19045） | 实验兼容，优先 CPU 0.6B | 社区反馈可用，CUDA 与完整流程未验证 |
 | Windows 11 x64 普通电脑 | CPU 0.6B，模型约 2.52 GB，先试短句 | 在 Windows Server 2025 x64 跑通过合成与导出，普通 Windows 11 办公本速度待测 |
 | Windows 11 x64 搭配 NVIDIA | 建议先试 CUDA 0.6B | RTX 3060 Laptop 6 GiB 上测过合成加速、网页试听、打断和导出。Windows 1.7B 和其他显卡待测 |
 
@@ -33,7 +34,7 @@ Windows 为预览版。可选听写模型另约 240 MB。表中未计 Python 和
 
 先取得完整源码，进入项目根目录执行命令。需要协助时可将[安装说明](../README.md#让-agent-帮你安装)发给能在这台电脑上执行命令的 Agent。
 
-### Windows 11 x64 预览
+### Windows 11 x64 预览与 Windows 10 22H2 x64 实验版
 
 双击 `voice.cmd`，先看设备和下载量，再按提示准备 Python、选择普通电脑或 NVIDIA 方案。只配音可以手填录音原文，跳过听写。可直接使用随附预设。完整说明、无模型检查和实测方法见 [Windows 快速入门](windows.md)。
 
@@ -45,7 +46,7 @@ Windows 为预览版。可选听写模型另约 240 MB。表中未计 Python 和
 .\voice.cmd check --json
 ```
 
-Windows 采用 PyTorch。兼容的 `cuda-06` 设备默认使用 CUDA Graph。已保存的音色可在网页打开[流式试听](windows.md#加速与流式试听)，默认关闭。正式导出始终完整合成。先试短稿，实际速度由本机决定。当前 Windows 验证范围见[验收说明](validation.md)。
+Windows 采用 PyTorch。Windows 10 建议优先选 CPU 0.6B，CUDA 尚未验证。兼容的 `cuda-06` 设备默认使用 CUDA Graph。已保存的音色可在网页打开[流式试听](windows.md#加速与流式试听)，默认关闭。正式导出始终完整合成。先试短稿，实际速度由本机决定。当前 Windows 验证范围见[验收说明](validation.md)。
 
 ### Apple 芯片 Mac
 

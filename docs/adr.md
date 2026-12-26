@@ -29,11 +29,18 @@ HachiMic（哈基麦）使用新品牌展示和命名下载文件。保留 `voic
 | studio/cuda_predictor.py、cuda_talker.py、cuda_preview.py | 锁定版本的单卡预测、主模型回放与可选试听解码 |
 | studio/library.py、archive.py | 私有音色、临时草稿、不可变候选、导出时重算时间 |
 | studio/bridge.py | 当前会话的短期信箱和轮次校验 |
+| studio/reading.py、reader_stream.py、reader_output.py、examples/codex_voice.py | 临时朗读授权、显式最终消息与前台停播 |
 | web/app.js、ui.js | 页面入口、路由、公共控件 |
 | web/desk.js、composer.js、inspiration.js、lines.js、player.js、history.js | 配音、分句、播放和历史 |
-| web/voices.js、audio.js、talk.js、conversation.js、stream.js、preview.js | 授权采音、临时试听、对话及流式播放 |
+| web/voices.js、audio.js、talk.js、conversation.js、stream.js、safari.js、preview.js | 授权采音、临时试听、对话及流式播放 |
 
 浏览器和 CLI 都提交到本地服务。一个专用线程持有所选模型，按音色隔离参考编码。每个任务有唯一编号。普通配音完成后落盘，临时试听和对话只在内存中等待消费。播放队列由当前页面持有，停止先清浏览器，再取消服务端任务。会话内存与配音历史分开，过期、退出或关闭后没有长期对话存储。已经交给 Agent 的文本由宿主自行处理。
+
+Safari 对话在同一临时任务完成后播放 WAV，保留最近一条供点击重播。可选的 Codex 朗读示例复用现有本机实例校验和控制头，不新增端口。朗读和普通配音共用推理队列，朗读任务只由当前授权持有，不进入通用任务索引。任务结束回执、撤销、超时、失败或核对异常均清空正文、结果、原音和预览。工作线程把追加音频和发布结果放在同一朗读锁下，晚到的失败只处理原任务。模型调用及听写不持有这把锁，已开始的计算返回后丢弃失效结果。
+
+只有前台程序负责外放。两种播放方式都通过 `reading` 请求检查当前授权、任务和分块偏移。`chunk` 带 `original: true` 仅在整句检查通过后读取原始 PCM，前台先在内存核对总时长，打开输出后再次核对授权。普通分块只在允许提前播放时提供，可包含 CUDA 预览。首次提交前允许回退到同一任务的原音，开播后不重读。MLX 未复用当前音色时，起播缓冲为 240 毫秒，输出队列上限为 320 毫秒。复用音色、Windows 和整句播放的队列仍为 160 毫秒。
+
+配音线程统一管理模型。仅朗读从冷态取得的模型可由朗读请求释放，默认按句释放，常驻模式在授权结束时释放。普通任务和网页预热会接管模型，后续退出朗读不再释放它。
 
 采用浏览器原生模块加本地 Python 服务，避免给普通用户引入前端编译步骤和桌面壳的打包依赖。推理层复用已验证的 MLX 技术路线。Mac 端对合适的线性层进行内存内 4 位量化，原始权重不改写。上游缓存清理和流式复位使用版本相关接口，升级 MLX Audio 时需重新测试打断、音色切换和长稿。
 

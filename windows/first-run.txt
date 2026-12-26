@@ -4,9 +4,9 @@ HachiMic 哈基麦 · Windows 预览
 只删程序文件不会卸载模型和运行环境。清理前请先备份音色和历史，详见 docs/deployment.md。
 
 推荐方案  {0}
-  cpu-06    普通电脑，使用处理器，先试一句短稿
-  cuda-17   NVIDIA 显卡，优先试 1.7B
-  cuda-06   NVIDIA 显卡，使用较小的 0.6B
+  cpu-06    普通电脑或 Windows 10 22H2 x64（19045，实验兼容），先试一句短稿
+  cuda-17   Windows 11 搭配大显存 NVIDIA 显卡，尝试 1.7B
+  cuda-06   Windows 11 搭配 NVIDIA 显卡，使用较小的 0.6B
 
 {1}
 预计下载共 {6:N2} GB，含模型 {2:N2} GB 和依赖包约 {3:N2} GB

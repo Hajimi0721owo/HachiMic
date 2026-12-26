@@ -43,7 +43,8 @@ try {
         throw [System.InvalidOperationException]::new('architecture')
     }
     $step = 'windows-build'
-    if ((-not $env:VS_SMOKE) -and ([System.Environment]::OSVersion.Version.Build -lt 22000)) {
+    $buildNumber = [int][System.Environment]::OSVersion.Version.Build
+    if (($buildNumber -ne 19045) -and ($buildNumber -lt 22000)) {
         throw [System.InvalidOperationException]::new('platform')
     }
     $step = 'create-tools'

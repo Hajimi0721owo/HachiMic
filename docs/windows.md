@@ -2,6 +2,8 @@
 
 Windows 11 x64 本地预览。先试一小句。配音不需要订阅、API Key 或云端算力。速度和可用内存要以你的电脑实测为准。Windows 默认按段合成，兼容的显卡可开启流式试听。0.6B CPU 已在 Windows Server 2025 验证短句，普通 Windows 11 办公本待测。0.6B CUDA 已在 Windows 11 的 RTX 3060 Laptop 实测，1.7B CUDA 待测。测试范围见[验收记录](validation.md)。
 
+**Windows 10 实验兼容**　只放行 22H2 x64（用 winver 核对内部版本 19045）。社区反馈 CPU 0.6B 可以配音，尚未验证完整冷安装、听写和 CUDA。预检返回 `machine.experimental=true`，首次即使检测到 NVIDIA 也建议选 1。保留既有或明确指定的方案。更早版本和 ARM64 不在范围内。
+
 ## 双击安装
 
 1. 把完整项目解压到本机的普通目录，如 `D:\HachiMic`，双击根目录的 **`voice.cmd`**。保留 `windows`、`presets`、`examples` 和 `studio` 等子目录。请先确认来源可信，遵循公司的软件安装策略。
@@ -18,7 +20,7 @@ Windows 11 x64 本地预览。先试一小句。配音不需要订阅、API Key 
 | 3 · `cuda-06` | NVIDIA 显存紧张，或想在相同模型下对比 CPU | 0.6B · 2.516 GB | 约 3.09 GB |
 | 加装 `--with-asr` | SenseVoice 听写、录音提问和读音核对 | 约 240 MB | 约 20 MB |
 
-表中为无缓存时的文件大小，GB 按十进制计算。依赖包按 Windows x64 锁定文件估算，另有 uv（缺少时约 27 MB）、Python、构建依赖、解压、失败重试与成品。预留空间是预算，不能代表实际峰值或显存。可选 FFmpeg 只在变速时需要。自动推荐只参考第一张 NVIDIA 卡，约 8 GB 显存作为尝试 1.7B 的分界，并非最低配置。系统不会代装驱动、自动换档或把语音上传。
+表中为无缓存时的文件大小，GB 按十进制计算。依赖包按 Windows x64 锁定文件估算，另有 uv（缺少时约 27 MB）、Python、构建依赖、解压、失败重试与成品。预留空间是预算，不能代表实际峰值或显存。可选 FFmpeg 只在变速时需要。Windows 11 自动推荐只参考第一张 NVIDIA 卡，约 8 GB 显存作为尝试 1.7B 的分界，并非最低配置。系统不会代装驱动、自动换档或把语音上传。
 
 ## 给本机 Agent
 
@@ -125,4 +127,4 @@ $line
 
 [锁定清单](../windows/common.txt) 面向 CPython 3.12、win_amd64。安装时 uv 校验每个文件的摘要。CPU 和 CUDA 使用 [PyTorch 官方索引](https://pytorch.org/get-started/previous-versions/#v2100) 的同版 torch 与 torchaudio，分别锁定 [CPU](../windows/cpu.txt) 和 [cu128](../windows/cu128.txt)。[可选的听写库](../windows/asr.txt) 另装。使用 [uv 0.11.26](https://pypi.org/project/uv/0.11.26/#files) 的 Windows x64 包做兜底，仅校验后提取 uv.exe。模型来源及固定版本见[来源说明](sources.md)和[组件目录](../studio/catalog.json)。
 
-首次引导使用 Windows PowerShell 5.1 的 [Add-Type](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/add-type?view=powershell-5.1) 加载 [Windows 11 自带的 .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements) 压缩程序集。先按[文件流校验 SHA-256](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.hashalgorithm.computehash?view=netframework-4.8.1)，再用 [ZipFile.OpenRead](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfile.openread?view=netframework-4.8.1) 和 [ExtractToFile](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfileextensions.extracttofile?view=netframework-4.8.1) 仅提取指定条目。遇到错误时，可根据 `stage` 和 `kind` 定位失败步骤。
+首次引导使用 Windows PowerShell 5.1 的 [Add-Type](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.utility/add-type?view=powershell-5.1) 加载 [系统的 .NET Framework](https://learn.microsoft.com/en-us/dotnet/framework/get-started/system-requirements) 压缩程序集。先按[文件流校验 SHA-256](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.hashalgorithm.computehash?view=netframework-4.8.1)，再用 [ZipFile.OpenRead](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfile.openread?view=netframework-4.8.1) 和 [ExtractToFile](https://learn.microsoft.com/en-us/dotnet/api/system.io.compression.zipfileextensions.extracttofile?view=netframework-4.8.1) 仅提取指定条目。遇到错误时，可根据 `stage` 和 `kind` 定位失败步骤。

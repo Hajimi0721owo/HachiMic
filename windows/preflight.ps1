@@ -415,12 +415,13 @@ function New-OptionBudget {
 function Get-MachineSummary() {
     $arch = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
     $buildNumber = [int][System.Environment]::OSVersion.Version.Build
-    $isSupported = ($arch -eq 'AMD64') -and ($buildNumber -ge 22000)
+    $isSupported = ($arch -eq 'AMD64') -and (($buildNumber -eq 19045) -or ($buildNumber -ge 22000))
     $summary = [ordered]@{
         platform = 'Windows'
         arch = $arch
         build = $buildNumber
         supported = [bool]$isSupported
+        experimental = $isSupported -and ($buildNumber -eq 19045)
         recommended = 'cpu-06'
         gpu = $null
     }
@@ -451,7 +452,9 @@ function Get-MachineSummary() {
                     total_mib = $totalMib
                     free_mib = $freeMib
                 }
-                $summary['recommended'] = if ($totalMib -ge 7500) { 'cuda-17' } else { 'cuda-06' }
+                if (-not $summary.experimental) {
+                    $summary['recommended'] = if ($totalMib -ge 7500) { 'cuda-17' } else { 'cuda-06' }
+                }
             }
         } catch {
             # Fall back to cpu-06 when GPU inspection fails.
@@ -694,8 +697,11 @@ try {
     if ($customVars.Count -gt 0) {
         Write-Host ('Custom source env detected (' + ($customVars -join ', ') + '). Verify before installing.')
     }
+    if ($machine.experimental) {
+        Write-Host 'Experimental Windows 10 22H2 x64: prefer cpu-06. CUDA and full setup unverified.'
+    }
     if (-not $machine.supported) {
-        Write-Host 'Windows 11 x64 required.'
+        Write-Host 'Requires Windows 11 x64 or experimental Windows 10 22H2 x64 (19045).'
         exit 1
     }
     exit 0

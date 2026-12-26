@@ -1,13 +1,17 @@
 import { $, api, dialog, escape, formatTime, icon, notify, picker, session, wait } from './ui.js'
 import { asWav, Capture, decode, durationCheck, unlock } from './audio.js'
 import { SpeechStream } from './stream.js'
-import { previewOption, streaming } from './preview.js'
+import { SafariSpeech } from './safari.js'
+import { isSafari, previewOption, streaming } from './preview.js'
 import { conversation, instructions, Thread } from './conversation.js'
 import { inspiration } from './inspiration.js'
 import { voiceButton, replaceText } from './composer.js'
 
 export function mount() {
   $('#page').innerHTML = conversation
+  const safari = isSafari()
+  const Playback = safari ? SafariSpeech : SpeechStream
+  const replay = {}
   const capture = new Capture()
   const thread = new Thread()
   let room, speaker, last, recording, busy, pending, paired, sending
@@ -84,23 +88,25 @@ export function mount() {
     speaker?.stop()
     if (pause) return
     const id = room
-    speaker = new SpeechStream((state, ms) => {
+    speaker = new Playback((state, ms) => {
       thread.playing(element, state)
       if (id !== room) return
       const labels = {
-        loading: session.info.delivery === 'segment' && !streaming() ? '分段合成中，完成后播放…' : '正在合成…',
+        ready: '已合成，点消息旁的扬声器播放',
+        loading: safari ? '正在合成整段，完成后播放…'
+          : session.info.delivery === 'segment' && !streaming() ? '分段合成中，完成后播放…' : '正在合成…',
         playing: '正在说话', finished: '回答完毕',
         stopped: '已打断', failed: '播放失败',
       }
       stage.textContent = labels[state]
       interrupt.hidden = !['playing', 'loading'].includes(state)
       $('#speech-status').hidden = state === 'finished'
-      if (id && state !== 'loading') {
+      if (id && !['loading', 'ready'].includes(state)) {
         receipt = receipt.then(() => id === room && api('playback', { session: id, state, played_ms: ms }))
           .catch(error => { if (room === id) notify(error.message) })
       }
-    })
-    speaker.speak(text, session.selected.id, { preview: streaming() })
+    }, replay)
+    speaker.speak(text, session.selected.id, { preview: streaming(), answer: element })
   }
 
   async function copyCode() {
@@ -178,7 +184,7 @@ export function mount() {
   connect.onclick = async () => {
     if (!tts) return location.assign('/setup')
     if (!session.selected) return picker(current)
-    unlock()
+    if (!safari) unlock()
     busy = true
     update()
     try {

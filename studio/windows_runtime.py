@@ -14,11 +14,25 @@ PROFILES = CATALOG["profiles"]
 LOCKS = ROOT / "windows"
 
 
+def supported_windows(arch, build):
+    return arch in {"AMD64", "X86_64"} and (build == 19045 or build >= 22000)
+
+
+def windows_version():
+    arch = os.environ.get("PROCESSOR_ARCHITEW6432") or platform.machine()
+    return arch.upper(), sys.getwindowsversion().build
+
+
+def require_windows():
+    if not supported_windows(*windows_version()):
+        raise StudioError("请使用 Windows 11 x64 或 Windows 10 22H2 x64（19045，实验兼容）。")
+
+
 def machine_info():
-    arch = os.environ.get("PROCESSOR_ARCHITEW6432", platform.machine()).upper()
-    build = sys.getwindowsversion().build
+    arch, build = windows_version()
+    supported = supported_windows(arch, build)
     result = dict(platform="Windows", arch=arch, build=build,
-                  supported=arch in {"AMD64", "X86_64"} and build >= 22000,
+                  supported=supported, experimental=supported and build == 19045,
                   recommended="cpu-06", gpu=None)
     # MEMORYSTATUSEX begins with two DWORDs followed by seven 64-bit counters.
     memory = (ctypes.c_uint64 * 8)()
@@ -36,7 +50,8 @@ def machine_info():
         )
         driver, total, free = probe.stdout.decode("ascii").strip().split(",")
         result["gpu"] = dict(driver=driver.strip(), total_mib=int(total), free_mib=int(free))
-        result["recommended"] = "cuda-17" if int(total) >= 7500 else "cuda-06"
+        if not result["experimental"]:
+            result["recommended"] = "cuda-17" if int(total) >= 7500 else "cuda-06"
     except (OSError, subprocess.SubprocessError, ValueError):
         pass  # Unknown driver availability is not a CUDA test. Allow an explicit selection.
     return result
@@ -100,6 +115,7 @@ def prepare(profile, asr):
     """Prepare only the chosen backend. Keep the last active profile until all files verify."""
     from .models import reject_custom_wheel_sources
     reject_custom_wheel_sources()
+    require_windows()
     private_dir(HOME)
     uv = HOME / "tools" / "uv.exe"
     if not uv.is_file():

@@ -87,9 +87,10 @@ def show_plan(plan, source="huggingface", *, show_home=True):
     if show_home:
         show_home_notice()
     if not machine["supported"]:
-        print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
+        print("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64，另实验支持 Windows 10 22H2 x64（19045）。")
         return
     if WINDOWS:
+        windows_notice(machine)
         print(f"Windows 预览 · {plan['profile']} · 本地分段合成")
     elif plan["missing_tools"]:
         print(f"需补齐 {', '.join(plan['missing_tools'])}，约 {plan['tool_download_bytes']/1e6:.2f} MB"
@@ -131,13 +132,19 @@ def show_plan(plan, source="huggingface", *, show_home=True):
     print("声音在本机处理。路径、来源与卸载见 docs/deployment.md。")
 
 
+def windows_notice(machine):
+    if machine.get("experimental"):
+        print("Windows 10 22H2 实验兼容。社区测过 CPU 0.6B，CUDA 与完整安装流程尚未验证。")
+
+
 def welcome():
     if not WINDOWS or not sys.stdin.isatty():
         raise StudioError("双击 voice.cmd 交互安装。Agent 请使用 plan、doctor 和 install。")
     if not config().get("profile") or not runtime_path().is_file():
         machine = models.machine_info()
         if not machine["supported"]:
-            raise StudioError("Windows 预览需要 Windows 11 x64。")
+            raise StudioError("Windows 预览支持 Windows 11 x64，另实验支持 Windows 10 22H2 x64（19045）。")
+        windows_notice(machine)
         print("HachiMic 哈基麦 · 选择配音方案")
         show_home_notice()
         print("1  普通电脑 · CPU 0.6B      2  NVIDIA · 1.7B      3  NVIDIA · 0.6B")
@@ -215,7 +222,7 @@ def execute(args):
             raise StudioError("确认安装时请明确指定 --profile。")
         chosen = models.plan(True, args.profile, args.with_asr)
         if not chosen["machine"]["supported"]:
-            raise StudioError("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64。")
+            raise StudioError("此设备暂不支持配音，需要 Apple 芯片 Mac 或 Windows 11 x64，另实验支持 Windows 10 22H2 x64（19045）。")
         if not args.yes:
             if args.json:
                 raise StudioError("请先查看 doctor --json，得到明确确认后再用 --yes 安装。")
@@ -225,6 +232,9 @@ def execute(args):
         models.install(chosen, args.source)
         return models.plan(True, args.profile, args.with_asr)
     if command == "serve":
+        if WINDOWS:
+            from .windows_runtime import require_windows
+            require_windows()
         runtime = runtime_path()
         if not runtime.is_file():
             raise StudioError(f"请先执行 {COMMAND} plan 和 {COMMAND} install。")
