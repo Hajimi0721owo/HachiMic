@@ -214,6 +214,7 @@ export function mount() {
   send.onclick = async () => {
     const text = field.value.trim()
     if (!text || send.disabled) return
+    unlock()
     const id = room
     speaker?.stop()
     busy = sending = true
