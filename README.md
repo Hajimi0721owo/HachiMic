@@ -147,6 +147,12 @@
   <img src="docs/privacy.svg" width="100%" alt="本地隐私边界：参考录音、声纹与本地模型推理不离机，仅用户确认发送的纯文字可接入 AI Agent">
 </p>
 
+### 社区实践 · 自动朗读任务结果
+
+[vvv017](https://github.com/vvv017) 在 [PR #5](https://github.com/Hajimi0721owo/HachiMic/pull/5) 中分享了在 Windows 上自动朗读 Codex、Dot 和 Antigravity 回复的方案。Codex 示例从 `Stop` 事件中取出最终回复，跳过代码块，交给本机的 HachiMic 朗读。如果返回的音频没通过播放前的检查，示例会重新生成一次，仍不合格就跳过该段。
+
+给每个 Agent 选一种不同的音色，让它们**先用一句话说结果，再把命令、文件路径和报错日志放进代码块**。听到「有一项测试没通过，先别发布」时，光凭声音就知道该切回哪个窗口看详情。
+
 ## 许可与声音权利
 
 **[Apache-2.0](LICENSE)** 适用于 HachiMic 的自有代码。四段哈基米参考音和逐字稿的使用范围见[录音与配文许可](presets/LICENSE.md)。

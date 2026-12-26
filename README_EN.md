@@ -152,6 +152,12 @@ Speech synthesis and transcription run 100% locally on your machine. Replies com
   <img src="docs/privacy.svg" width="100%" alt="Local privacy boundary: voice recordings, voiceprints, and local synthesis never leave your computer; only confirmed chat text crosses to your AI agent.">
 </p>
 
+### Community Tip · Hear When a Task Finishes
+
+In [PR #5](https://github.com/Hajimi0721owo/HachiMic/pull/5), [vvv017](https://github.com/vvv017) shared a way to read replies from Codex, Dot, and Antigravity aloud on Windows. The Codex example takes the final reply from the `Stop` event, skips fenced code blocks, and sends the remaining text to HachiMic for local playback. The player checks each audio segment it receives. If a segment fails the check, the player asks HachiMic to regenerate it once and skips it if the second attempt also fails.
+
+Give each agent a distinct voice. Ask each one to **summarize the outcome in one sentence and put commands, file paths, and error logs in fenced code blocks**. When you hear “One test failed, so hold off on the release,” the voice tells you which window to switch back to for details.
+
 ## License & Voice Rights
 
 **[Apache-2.0](LICENSE)** applies to HachiMic's own source code. Terms for the four bundled Hajimi reference recordings and transcripts are detailed in [presets/LICENSE.md](presets/LICENSE.md).
