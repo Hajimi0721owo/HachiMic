@@ -167,6 +167,14 @@ Safari 会等整段合成后再播放。若浏览器拦截自动播放，点消�
 
 如想补充署名或实测范围，欢迎自愿提交只改 README 的文档 PR。这里的致谢与 GitHub 自动生成的 Contributors 名单相互独立。
 
+## 社区实践 · 在 Windows 上听任务结果
+
+[vvv017](https://github.com/vvv017) 在[文档 PR #7](https://github.com/Hajimi0721owo/HachiMic/pull/7) 中分享了[社区方案 #5](https://github.com/Hajimi0721owo/HachiMic/pull/5) 的用法。给 Codex、Dot 和 Antigravity 各选一种音色，让它们**先用一句话说结果，再把命令、文件路径和报错日志放进代码块**。听到「有一项测试没通过，先别发布」时，光凭声音就知道该切回哪个窗口看详情。
+
+这套方案中的 Codex 示例从 `Stop` 事件取出最终回复，跳过代码块，把剩余文字交给本机的 HachiMic 朗读。播放器会逐段检查音频。如果某段没通过检查，就重新生成一次，仍不合格就跳过该段。
+
+**社区脚本未随 HachiMic 发布。** v0.4.0 随附的[实验性朗读示例](docs/codex-voice.md)仅支持 Codex。它只读以「朗读：」开头的单行最终短答，遇到代码或多行文本会跳过整条回复。
+
 ## 许可与声音权利
 
 **[Apache-2.0](LICENSE)** 适用于 HachiMic 的自有代码。四段哈基米参考音和逐字稿的使用范围见[录音与配文许可](presets/LICENSE.md)。

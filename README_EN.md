@@ -172,6 +172,14 @@ Thank you to the people whose reports and proposals informed our own implementat
 
 You’re welcome to clarify your credit or test setup in a README-only PR. This is optional and separate from GitHub’s Contributors list.
 
+## Community tips · Hear task results on Windows
+
+In [documentation PR #7](https://github.com/Hajimi0721owo/HachiMic/pull/7), [vvv017](https://github.com/vvv017) shared a tip for the [community workflow in #5](https://github.com/Hajimi0721owo/HachiMic/pull/5). Give Codex, Dot, and Antigravity distinct voices. Ask each one to **summarize the outcome in one sentence and put commands, file paths, and error logs in fenced code blocks**. When you hear “One test failed, so hold off on the release,” the voice tells you which window to switch back to for details.
+
+The Codex example in this workflow takes the final reply from the `Stop` event, skips fenced code blocks, and sends the remaining text to HachiMic for local playback. The player checks each audio segment it receives. If a segment fails the check, the player asks HachiMic to regenerate it once and skips it if the second attempt also fails.
+
+**These community scripts are not bundled with HachiMic.** The [experimental reader (ZH)](docs/codex-voice.md) included in v0.4.0 supports only Codex. It reads short, single-line final replies starting with `朗读：` and skips the entire reply if it contains code or spans multiple lines.
+
 ## License & Voice Rights
 
 **[Apache-2.0](LICENSE)** applies to HachiMic's own source code. Terms for the four bundled Hajimi reference recordings and transcripts are detailed in [presets/LICENSE.md](presets/LICENSE.md).
