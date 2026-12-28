@@ -242,10 +242,13 @@ class MainReplay:
                     raise ReplayError("First step mismatch")
                 self.validated = True
                 self.state = "active"
-                return reference
+                # Return the replay hidden state so the first (cold) step feeds
+                # the same tensor as later jobs; cache was already advanced by
+                # the reference call above.
+            else:
+                self.state = "active"
             # The adapter alone owns incremental KV. The pinned Qwen wrapper
             # consumes only hidden_states[-1] and supplies explicit positions.
-            self.state = "active"
             return BaseModelOutputWithPast(last_hidden_state=z,
                                            past_key_values=kw["past_key_values"], hidden_states=(z,))
         except ReplayError:
