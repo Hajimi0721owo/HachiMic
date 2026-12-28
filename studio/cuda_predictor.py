@@ -80,6 +80,35 @@ def _frame(torch, predictor, x):
     return torch.cat(tokens, dim=1)
 
 
+def _logits_near(torch, a, b):
+    if a.shape != b.shape or a.dtype != b.dtype:
+        return False
+    af, bf = a.float(), b.float()
+    if not (bool(torch.isfinite(af).all()) and bool(torch.isfinite(bf).all())):
+        return False
+    err = (af - bf).abs().max().item()
+    scale = max(bf.abs().max().item(), 1.0)
+    rel = ((af - bf).norm() / bf.norm().clamp_min(1e-6)).item()
+    return err <= 0.1 * scale and rel <= 0.05
+
+
+def _op_check(torch, predictor, x):
+    """Compare fused operators with the native SDK path for prefill and decode."""
+    kw = dict(attention_mask={"full_attention": None}, return_dict=True)
+    with torch.no_grad():
+        r0 = predictor(inputs_embeds=x, past_key_values=None, use_cache=True, generation_steps=0, **kw)
+        with _fast_context(torch, predictor):
+            f0 = predictor(inputs_embeds=x, past_key_values=None, use_cache=True, generation_steps=0, **kw)
+        if not _logits_near(torch, f0.logits[:, -1], r0.logits[:, -1]):
+            raise ValueError("first-step logits drift")
+        tok = r0.logits[:, -1].argmax(dim=-1, keepdim=True)
+        r1 = predictor(input_ids=tok, past_key_values=r0.past_key_values, use_cache=True, generation_steps=1, **kw)
+        with _fast_context(torch, predictor):
+            f1 = predictor(input_ids=tok, past_key_values=f0.past_key_values, use_cache=True, generation_steps=1, **kw)
+        if not _logits_near(torch, f1.logits[:, -1], r1.logits[:, -1]):
+            raise ValueError("decode logits drift")
+
+
 class _Replay:
     def __init__(self, torch, predictor, x):
         self.x = x.clone()
@@ -158,6 +187,7 @@ def enable(torch, model):
                     raise ValueError("residual codes differ")
                 if not torch.equal(trial_rng, eager_rng):
                     raise ValueError("generator state differs")
+                _op_check(torch, predictor, x)
                 graph = candidate
                 model.voice_cuda_graph = "active"
                 torch.cuda.set_rng_state(trial_rng, x.device)

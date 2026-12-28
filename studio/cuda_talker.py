@@ -31,6 +31,8 @@ class MainReplay:
         self.torch = torch
         self.original = core.forward
         self.blocks = []
+        self.step_blocks = []
+        self.final_block = None
         self.attentions = {}
         self.attention_graph = None
         self.state = "pending"
@@ -104,7 +106,7 @@ class MainReplay:
         self.key_buf.copy_(self.keys[index])
         self.value_buf.copy_(self.values[index])
 
-    def _attention(self, n=None):
+    def _attention(self):
         # One fixed-capacity cuDNN GQA attention graph for every length.
         # The boolean mask buffer marks the valid prefix; padding is masked out.
         with self.sdpa_kernel([self.SDPBackend.CUDNN_ATTENTION]):
@@ -137,10 +139,10 @@ class MainReplay:
                         self.q, self.o, self.keys, self.values, self.key_buf, self.value_buf, self.attn_mask)
         self.stream = t.cuda.Stream(device=x.device)
         self.stream.wait_stream(t.cuda.current_stream())
+        self.attn_mask[..., :16] = True
         with t.cuda.stream(self.stream):
             for i in range(layers + 1):
                 self._block(i)
-            self.attn_mask[..., :16] = True
             self._attention()
         self.stream.synchronize()
         for i in range(layers + 1):
@@ -153,19 +155,20 @@ class MainReplay:
             self._attention()
         self.attention_graph = graph
         self.attentions[0] = graph
+        self.step_blocks = self.blocks[:-1]
+        self.final_block = self.blocks[-1]
 
     def _step(self, x, ids, pos):
         self.x.copy_(x)
         self.ids.copy_(ids)
         self.pos.copy_(pos)
         self.n += 1
-        # Mark positions 0..n-1 as visible for the fixed-capacity attention graph.
-        self.attn_mask.zero_()
-        self.attn_mask[..., :self.n].fill_(True)
-        for block in self.blocks[:-1]:
+        # Extend the mask by one position instead of rewriting the prefix.
+        self.attn_mask[..., self.n - 1].fill_(True)
+        for block in self.step_blocks:
             block.replay()
             self.attention_graph.replay()
-        self.blocks[-1].replay()
+        self.final_block.replay()
         return self.out.clone()
 
     def _prefill(self, x, mask, result):
@@ -186,6 +189,9 @@ class MainReplay:
             self.keys[i, :, :, :n].copy_(layer.keys)
             self.values[i, :, :, :n].copy_(layer.values)
         self.n = n
+        # Seed the mask with the prefill prefix; each decode step extends it.
+        self.attn_mask.zero_()
+        self.attn_mask[..., :n].fill_(True)
 
     def _forward(self, *args, **kw):
         from transformers.modeling_outputs import BaseModelOutputWithPast
@@ -195,7 +201,9 @@ class MainReplay:
             if x is not None and x.shape[1] > 1:
                 try:
                     self._prefill(x, kw.get("attention_mask"), result)
-                except (ValueError, TypeError, AttributeError, IndexError, RuntimeError) as error:
+                except ReplayError:
+                    raise
+                except (ValueError, TypeError, AttributeError, IndexError, KeyError, RuntimeError) as error:
                     raise ReplayError("Prefill failed") from error
             return result
         if self.n >= self.capacity:
@@ -216,7 +224,7 @@ class MainReplay:
                         return False
                     af = a.float()
                     bf = b.float()
-                    if not bool(t.isfinite(af).all()):
+                    if not bool(t.isfinite(af).all()) or not bool(t.isfinite(bf).all()):
                         return False
                     err = (af - bf).abs().max().item()
                     scale = max(bf.abs().max().item(), 1e-3)
@@ -240,6 +248,8 @@ class MainReplay:
             self.state = "active"
             return BaseModelOutputWithPast(last_hidden_state=z,
                                            past_key_values=kw["past_key_values"], hidden_states=(z,))
+        except ReplayError:
+            raise
         except (KeyError, ValueError, TypeError, AttributeError, IndexError, RuntimeError) as error:
             raise ReplayError("Decode failed") from error
 
@@ -267,6 +277,8 @@ class MainReplay:
             self.clear()
         if self.state == "fallback":
             self.blocks.clear()
+            self.step_blocks = []
+            self.final_block = None
             self.attentions.clear()
             self.attention_graph = None
             self.buffers = ()
