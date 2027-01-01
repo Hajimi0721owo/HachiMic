@@ -59,7 +59,8 @@ class _Replay:
 def enable(torch, model):
     """Install a guarded per-instance adapter. Never patch global SDK classes."""
     model.voice_cuda_graph = "unsupported"
-    if (getattr(model.model, "tts_model_size", None) != "0b6"
+    size = getattr(model.model, "tts_model_size", None)
+    if (size not in ("0b6", "1b7")
             or getattr(model.model, "tts_model_type", None) != "base"
             or torch.__version__ != "2.10.0+cu128"):
         return
@@ -72,6 +73,10 @@ def enable(torch, model):
     predictor = model.model.talker.code_predictor
     if (predictor.training or predictor.config._attn_implementation != "sdpa"
             or torch.cuda.device_count() != 1):
+        return
+    talker_cfg = getattr(model.model.talker, "config", None)
+    hidden_size = getattr(talker_cfg, "hidden_size", 2048 if size == "1b7" else 1024)
+    if hidden_size not in (1024, 2048):
         return
     original = predictor.generate
     graph = None
@@ -88,7 +93,7 @@ def enable(torch, model):
         nonlocal graph
         options = kwargs.copy()
         x = options.pop("inputs_embeds", None)
-        if (args or options != _OPTIONS or x is None or x.shape != (1, 2, 1024)
+        if (args or options != _OPTIONS or x is None or x.shape != (1, 2, hidden_size)
                 or x.dtype != torch.bfloat16 or not x.is_cuda or predictor.training):
             model.voice_cuda_graph = "unsupported"
             return original(*args, **kwargs)
