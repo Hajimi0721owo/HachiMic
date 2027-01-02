@@ -1,0 +1,17 @@
+{
+  "gpt": {
+    "Japanese": "<your-gpt-japanese-voice-id>",
+    "scenes": {
+      "tired": "<your-gpt-tired-voice-id>",
+      "protest": "<your-gpt-protest-voice-id>",
+      "refresh": "<your-gpt-refresh-voice-id>"
+    }
+  },
+  "gemini": {
+    "Japanese": "<your-gemini-japanese-voice-id>",
+    "scenes": {
+      "tired": "<your-gemini-tired-voice-id>",
+      "low": "<your-gemini-low-voice-id>"
+    }
+  }
+}
