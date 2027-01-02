@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "voice": "kimi",
+  "volume": 100,
+  "speed": 1.0,
+  "port": 8794,
+  "max_chars": 85,
+  "meow_style": true,
+  "chinese_speech_mode": true,
+  "voice_home": ""
+}
