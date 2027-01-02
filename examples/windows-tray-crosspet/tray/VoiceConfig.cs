@@ -12,28 +12,77 @@ namespace HachiMicControl
 {
     internal sealed class VoiceConfig
     {
-        public readonly string Root;
-        public string FileName { get { return Path.Combine(Root, "agy_voice_config.json"); } }
-        string Flag { get { return Path.Combine(Root, "voice_muted.flag"); } }
+        public readonly string EngineRoot;
+        public readonly string HookRoot;
+        public string Root { get { return HookRoot; } }
+        public string FileName { get { return Path.Combine(HookRoot, "agy_voice_config.json"); } }
+        string Flag { get { return Path.Combine(HookRoot, "voice_muted.flag"); } }
         public bool Muted { get { return File.Exists(Flag); } }
         static readonly Encoding Utf8 = new UTF8Encoding(false, true);
 
+        static string ResolveHookRoot(string engineRoot)
+        {
+            string envHook = Environment.GetEnvironmentVariable("HACHIMIC_HOOK_DIR");
+            if (!String.IsNullOrWhiteSpace(envHook)) return Path.GetFullPath(envHook);
+            if (File.Exists(Path.Combine(engineRoot, "agy_voice_config.json"))
+                || File.Exists(Path.Combine(engineRoot, "agy_voice_hook.py"))) return engineRoot;
+            string exampleHooks = Path.Combine(engineRoot, @"examples\windows-tray-crosspet\hooks");
+            if (Directory.Exists(exampleHooks)) return exampleHooks;
+            return engineRoot;
+        }
+
+        public static bool IsInsideDirectory(string candidate, string parent)
+        {
+            if (String.IsNullOrWhiteSpace(candidate) || String.IsNullOrWhiteSpace(parent)) return false;
+            string normC = Path.GetFullPath(candidate).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            string normP = Path.GetFullPath(parent).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (String.Equals(normC, normP, StringComparison.OrdinalIgnoreCase)) return true;
+            return normC.StartsWith(normP + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        }
+
+        static string DefaultVoiceHome()
+        {
+            string overrideHome = Environment.GetEnvironmentVariable("VOICE_HOME");
+            if (!String.IsNullOrWhiteSpace(overrideHome)) return Path.GetFullPath(overrideHome);
+            string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            if (String.IsNullOrWhiteSpace(local))
+                local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), @"AppData\Local");
+            return Path.GetFullPath(Path.Combine(local, "HachiMic"));
+        }
+
         public VoiceConfig()
         {
-            string path = Environment.GetEnvironmentVariable("HACHIMIC_DIR");
-            if (!String.IsNullOrWhiteSpace(path))
+            string envEngine = Environment.GetEnvironmentVariable("HACHIMIC_DIR");
+            if (!String.IsNullOrWhiteSpace(envEngine))
             {
-                Root = Path.GetFullPath(path);
+                EngineRoot = Path.GetFullPath(envEngine);
+                HookRoot = ResolveHookRoot(EngineRoot);
                 return;
             }
+            string foundEngine = null;
+            string foundHook = null;
             DirectoryInfo dir = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
             while (dir != null)
             {
-                Root = Path.Combine(dir.FullName, "HachiMic");
-                if (File.Exists(FileName)) return;
+                if (foundEngine == null && File.Exists(Path.Combine(dir.FullName, "voice.cmd")))
+                    foundEngine = dir.FullName;
+                if (foundHook == null)
+                {
+                    string nestedHooks = Path.Combine(dir.FullName, "hooks");
+                    string sibling = Path.Combine(dir.FullName, "HachiMic");
+                    if (File.Exists(Path.Combine(nestedHooks, "agy_voice_hook.py"))
+                        || File.Exists(Path.Combine(nestedHooks, "agy_voice_config.json")))
+                        foundHook = nestedHooks;
+                    else if (File.Exists(Path.Combine(sibling, "agy_voice_config.json"))
+                        || File.Exists(Path.Combine(sibling, "agy_voice_hook.py")))
+                        foundHook = sibling;
+                }
                 dir = dir.Parent;
             }
-            Root = Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\HachiMic"));
+            EngineRoot = foundEngine ?? Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\..\..\.."));
+            string envHookFallback = Environment.GetEnvironmentVariable("HACHIMIC_HOOK_DIR");
+            if (!String.IsNullOrWhiteSpace(envHookFallback)) HookRoot = Path.GetFullPath(envHookFallback);
+            else HookRoot = foundHook ?? ResolveHookRoot(EngineRoot);
         }
 
         static void RestrictAccess(string path)
@@ -137,8 +186,11 @@ namespace HachiMicControl
             status.ChineseSpeechMode = Field(data, "chinese_speech_mode", true);
             if (status.Port < 1 || status.Port > 65535) throw new InvalidDataException("端口无效");
             string home = Field(data, "voice_home", "");
-            if (String.IsNullOrWhiteSpace(home)) home = @"..\..\HachiMic-data";
-            status.Home = Path.GetFullPath(Path.Combine(Root, home));
+            status.Home = String.IsNullOrWhiteSpace(home)
+                ? DefaultVoiceHome()
+                : Path.GetFullPath(Path.Combine(EngineRoot, home.Trim()));
+            if (IsInsideDirectory(status.Home, EngineRoot))
+                throw new InvalidDataException("voice_home 必须位于源码目录之外");
             status.ConfigValid = true;
             return data;
         }

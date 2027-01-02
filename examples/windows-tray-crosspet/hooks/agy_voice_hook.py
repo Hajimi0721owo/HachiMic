@@ -28,9 +28,58 @@ DEFAULT_CONFIG = {
     "meow_style": True,
     "meow_max": 2,
     "pronunciation_map": {},
-    "voice_home": str(ROOT.parent.parent / "HachiMic-data"),
+    "voice_home": "",
     "port": 8794,
 }
+
+
+def find_checkout_root() -> Path | None:
+    for env_key in ("HACHIMIC_REPO_DIR", "HACHIMIC_DIR"):
+        raw = os.environ.get(env_key, "").strip()
+        if raw:
+            candidate = Path(raw).expanduser()
+            if (candidate / "studio" / "__init__.py").is_file():
+                return candidate.resolve()
+    for candidate in (ROOT, *ROOT.parents):
+        if (candidate / "studio" / "__init__.py").is_file():
+            return candidate.resolve()
+    return None
+
+
+def default_voice_home() -> Path:
+    override = os.environ.get("VOICE_HOME", "").strip()
+    if override:
+        return Path(override).expanduser().resolve()
+    if sys.platform == "win32":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData/Local"))
+        return (base / "HachiMic").resolve()
+    if sys.platform == "darwin":
+        return (Path.home() / "Library/Application Support/HachiMic").resolve()
+    base = Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local/share"))
+    return (base / "voice-studio").resolve()
+
+
+def is_inside_directory(candidate: Path, parent: Path) -> bool:
+    norm_c = Path(os.path.normcase(os.path.realpath(str(candidate))))
+    norm_p = Path(os.path.normcase(os.path.realpath(str(parent))))
+    return norm_c == norm_p or norm_c.is_relative_to(norm_p)
+
+
+def resolve_voice_home(cfg: dict) -> Path | None:
+    raw = cfg.get("voice_home")
+    if isinstance(raw, str) and raw.strip():
+        candidate = Path(raw.strip()).expanduser()
+        if not candidate.is_absolute():
+            anchor = find_checkout_root() or ROOT
+            candidate = anchor / candidate
+        candidate = candidate.resolve()
+    else:
+        candidate = default_voice_home()
+    checkout = find_checkout_root()
+    if checkout is not None and is_inside_directory(candidate, checkout):
+        print(f"HachiMic hook refused voice_home inside checkout: {candidate}", file=sys.stderr)
+        return None
+    return candidate
 
 DEFAULT_PRONUNCIATION_MAP = {
     "antigravity-gemini-pet": "粉金双子娘桌宠",
@@ -115,6 +164,8 @@ def load_config() -> dict:
                 cfg.update(loaded)
         except Exception:
             pass
+    if not isinstance(cfg.get("voice_home"), str) or not cfg["voice_home"].strip():
+        cfg["voice_home"] = ""
     return cfg
 
 
@@ -478,6 +529,46 @@ def save_state(state_path: Path, state: dict) -> None:
         pass
 
 
+def _is_same_worker_handle(handle, expected_script: str, expected_flag: str) -> bool:
+    kernel32 = ctypes.windll.kernel32
+    ntdll = ctypes.windll.ntdll
+    kernel32.QueryFullProcessImageNameW.argtypes = [
+        ctypes.c_void_p, ctypes.c_uint32, ctypes.c_wchar_p, ctypes.POINTER(ctypes.c_uint32)
+    ]
+    kernel32.QueryFullProcessImageNameW.restype = ctypes.c_int
+    size = ctypes.c_uint32(1024)
+    image_buf = ctypes.create_unicode_buffer(size.value)
+    if not kernel32.QueryFullProcessImageNameW(handle, 0, image_buf, ctypes.byref(size)):
+        return False
+    image_name = os.path.basename(image_buf.value).lower()
+    if image_name not in ("python.exe", "pythonw.exe"):
+        return False
+
+    ntdll.NtQueryInformationProcess.argtypes = [
+        ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)
+    ]
+    ntdll.NtQueryInformationProcess.restype = ctypes.c_long
+    required = ctypes.c_uint32(0)
+    ntdll.NtQueryInformationProcess(handle, 60, None, 0, ctypes.byref(required))
+    ptr_size = ctypes.sizeof(ctypes.c_void_p)
+    if required.value < 2 * ptr_size or required.value > 131072:
+        return False
+    buf = ctypes.create_string_buffer(required.value)
+    used = ctypes.c_uint32(0)
+    if ntdll.NtQueryInformationProcess(handle, 60, buf, required.value, ctypes.byref(used)) != 0:
+        return False
+    length = ctypes.c_uint16.from_buffer(buf, 0).value
+    data_ptr = ctypes.c_size_t.from_buffer(buf, ptr_size).value
+    base_addr = ctypes.addressof(buf)
+    offset = data_ptr - base_addr
+    if offset < 2 * ptr_size or offset > required.value - length or length % 2 != 0:
+        return False
+    cmdline = ctypes.string_at(base_addr + offset, length).decode("utf-16le", errors="ignore")
+    norm_cmd = cmdline.replace("/", "\\").lower()
+    norm_script = expected_script.replace("/", "\\").lower()
+    return norm_script in norm_cmd and expected_flag.lower() in norm_cmd
+
+
 def stop_previous_speaker(pid_file: Path) -> None:
     if not pid_file.is_file():
         return
@@ -487,14 +578,37 @@ def stop_previous_speaker(pid_file: Path) -> None:
         return
     if old_pid <= 0 or old_pid == os.getpid():
         return
+    expected_script = str(Path(__file__).resolve())
+    expected_flag = "--preview" if pid_file.name == "agy_preview.pid" else "--speak-file"
     try:
         if sys.platform == "win32":
             PROCESS_TERMINATE = 0x0001
-            handle = ctypes.windll.kernel32.OpenProcess(PROCESS_TERMINATE, False, old_pid)
-            if handle:
-                ctypes.windll.kernel32.TerminateProcess(handle, 0)
-                ctypes.windll.kernel32.CloseHandle(handle)
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            kernel32 = ctypes.windll.kernel32
+            kernel32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
+            kernel32.OpenProcess.restype = ctypes.c_void_p
+            kernel32.TerminateProcess.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+            kernel32.TerminateProcess.restype = ctypes.c_int
+            kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+            kernel32.CloseHandle.restype = ctypes.c_int
+            handle = kernel32.OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, False, old_pid)
+            if not handle:
+                return
+            try:
+                if not _is_same_worker_handle(handle, expected_script, expected_flag):
+                    pid_file.unlink(missing_ok=True)
+                    return
+                kernel32.TerminateProcess(handle, 0)
+            finally:
+                kernel32.CloseHandle(handle)
         else:
+            cmdline_path = Path(f"/proc/{old_pid}/cmdline")
+            if not cmdline_path.is_file():
+                return
+            cmdline = cmdline_path.read_bytes().decode("utf-8", errors="ignore").replace("\x00", " ")
+            if expected_script not in cmdline or expected_flag not in cmdline:
+                pid_file.unlink(missing_ok=True)
+                return
             os.kill(old_pid, 15)
     except Exception:
         pass
@@ -617,7 +731,9 @@ def scene_parts(agent, text):
 def routed_config(cfg, agent, lang, mood="daily"):
     if lang != "Japanese":
         return cfg if agent == "gemini" else None
-    home = Path(cfg["voice_home"])
+    home = resolve_voice_home(cfg)
+    if home is None:
+        return None
     try:
         entry = json.loads((home / "voice_by_language.json").read_text(encoding="utf-8-sig"))[agent]
         for voice in (entry.get("scenes", {}).get(mood), entry[lang]):
@@ -639,7 +755,13 @@ def routed_config(cfg, agent, lang, mood="daily"):
 
 def run_worker(speak_file: Path) -> int:
     cfg = load_config()
-    voice_home = Path(cfg["voice_home"])
+    voice_home = resolve_voice_home(cfg)
+    if voice_home is None:
+        try:
+            speak_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return 0
     volume = parse_volume(cfg.get("volume", 100))
     try:
         if volume <= 0:
@@ -693,7 +815,9 @@ def run_worker(speak_file: Path) -> int:
 
 def run_preview() -> int:
     cfg = load_config()
-    home = Path(cfg["voice_home"])
+    home = resolve_voice_home(cfg)
+    if home is None:
+        return 0
     volume = parse_volume(cfg.get("volume", 100))
     if is_muted():
         log_line(home, "preview skipped: muted")
@@ -766,7 +890,9 @@ def join_scene_audio(clips):
 
 
 def play_speech(cfg: dict, text: str, volume: int, preview: bool, language: str = "Chinese") -> int:
-    home = Path(cfg["voice_home"])
+    home = resolve_voice_home(cfg)
+    if home is None:
+        return 0
     role = "preview" if preview else "worker"
     pid_file = home / ("agy_preview.pid" if preview else "agy_speaker.pid")
     try:
@@ -790,9 +916,19 @@ def play_speech(cfg: dict, text: str, volume: int, preview: bool, language: str 
                     return 0
             os.environ["VOICE_HOME"] = str(home)
             os.environ["VOICE_PORT"] = str(port)
-            if str(ROOT) not in sys.path:
-                sys.path.insert(0, str(ROOT))
-            from studio import client
+            checkout_root = find_checkout_root()
+            if checkout_root is None:
+                log_line(home, f"{role} skipped: HachiMic checkout root not found")
+                return 0
+            if str(checkout_root) not in sys.path:
+                sys.path.insert(0, str(checkout_root))
+            from studio import client, renders
+
+            supported = getattr(renders, "SUPPORTED_LANGUAGES", None)
+            has_lang = isinstance(supported, dict)
+            if language != "Chinese" and (not has_lang or language.strip().lower() not in supported):
+                log_line(home, f"{role} skipped: backend does not support language={language}")
+                return 0
 
             clips = []
             for voice, line in cfg.get("scene_plan", [(str(cfg.get("voice", "kimi")), text)]):
@@ -804,10 +940,11 @@ def play_speech(cfg: dict, text: str, volume: int, preview: bool, language: str 
                 payload = {
                     "voice": voice,
                     "text": spoken_text,
-                    "language": language,
                     "speed": parse_speed(cfg.get("speed", 1.0)),
                     "temporary": True,
                 }
+                if has_lang:
+                    payload["language"] = language
                 for attempt in range(2):
                     if language == "Japanese":
                         # Optional per-voice seed overrides from local config.
@@ -869,7 +1006,9 @@ def resolve_background_python() -> str:
 
 def run_hook(force: bool = False, agent: str = "gemini") -> None:
     cfg = load_config()
-    voice_home = Path(cfg["voice_home"])
+    voice_home = resolve_voice_home(cfg)
+    if voice_home is None:
+        return
     try:
         raw = sys.stdin.buffer.read(512 * 1024)
         event = json.loads(raw.decode("utf-8-sig")) if raw else {}
@@ -992,7 +1131,9 @@ def main() -> int:
     except Exception as exc:
         try:
             cfg = load_config()
-            log_line(Path(cfg["voice_home"]), f"hook unhandled: {type(exc).__name__}")
+            home = resolve_voice_home(cfg)
+            if home is not None:
+                log_line(home, f"hook unhandled: {type(exc).__name__}")
         except Exception:
             pass
     print("{}", flush=True)

@@ -282,11 +282,80 @@ namespace HachiMicControl
                 TestApi(controller, home, flag);
                 Check(SpinWait.SpinUntil(delegate { return controller.GetStatus().BusyState == ""; }, 5000), "test engine exit");
                 TestOpenStudio(controller, root, port);
+                TestLayoutAndActivityGuards(temp);
             }
             finally
             {
                 Environment.SetEnvironmentVariable("HACHIMIC_DIR", previous);
                 if (Directory.Exists(temp)) Directory.Delete(temp, true);
+            }
+        }
+
+        static void TestLayoutAndActivityGuards(string temp)
+        {
+            string prevEngine = Environment.GetEnvironmentVariable("HACHIMIC_DIR");
+            string prevHook = Environment.GetEnvironmentVariable("HACHIMIC_HOOK_DIR");
+            try
+            {
+                string repo = Path.Combine(temp, "repo");
+                string hooks = Path.Combine(repo, @"examples\windows-tray-crosspet\hooks");
+                Directory.CreateDirectory(hooks);
+                File.WriteAllText(Path.Combine(repo, "voice.cmd"), "@exit /b 0\r\n");
+                string cfgPath = Path.Combine(hooks, "agy_voice_config.json");
+                File.WriteAllText(cfgPath, "{\"voice\":\"kimi\",\"voice_home\":\"inside-data\",\"port\":8794}");
+                Environment.SetEnvironmentVariable("HACHIMIC_DIR", repo);
+                Environment.SetEnvironmentVariable("HACHIMIC_HOOK_DIR", null);
+                var cfg = new VoiceConfig();
+                Check(Path.GetFullPath(cfg.EngineRoot) == Path.GetFullPath(repo), "engine root layout");
+                Check(Path.GetFullPath(cfg.HookRoot) == Path.GetFullPath(hooks), "hook root layout");
+                bool rejected = false;
+                try { cfg.Read(new VoiceStatus()); }
+                catch (InvalidDataException) { rejected = true; }
+                Check(rejected, "reject voice_home inside checkout");
+
+                string[] bodies = new[] {
+                    "{\"tempo\":false,\"voices\":[]}",
+                    "{\"tempo\":false,\"busy\":false,\"voices\":[]}",
+                    "{\"tempo\":false,\"busy\":true,\"voices\":[]}",
+                };
+                bool[] expectedReported = new[] { false, true, true };
+                bool[] expectedBusy = new[] { false, false, true };
+                var ctl = new VoiceController();
+                for (int i = 0; i < bodies.Length; i++)
+                {
+                    var listener = new TcpListener(IPAddress.Loopback, 0);
+                    listener.Start();
+                    int p = ((IPEndPoint)listener.LocalEndpoint).Port;
+                    string payload = bodies[i];
+                    var th = new Thread(new ThreadStart(delegate
+                    {
+                        try
+                        {
+                            using (var c = listener.AcceptTcpClient())
+                            using (var s = c.GetStream())
+                            using (var r = new StreamReader(s))
+                            {
+                                r.ReadLine();
+                                while (!String.IsNullOrEmpty(r.ReadLine())) { }
+                                byte[] reply = Encoding.ASCII.GetBytes("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: "
+                                    + payload.Length + "\r\n\r\n" + payload);
+                                s.Write(reply, 0, reply.Length);
+                            }
+                        }
+                        finally { listener.Stop(); }
+                    }));
+                    th.IsBackground = true;
+                    th.Start();
+                    var info = ctl.QueryEngineInfo(p);
+                    th.Join(3000);
+                    Check(info.Online && info.ActivityReported == expectedReported[i] && info.Busy == expectedBusy[i],
+                        "activity status guard " + i);
+                }
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("HACHIMIC_DIR", prevEngine);
+                Environment.SetEnvironmentVariable("HACHIMIC_HOOK_DIR", prevHook);
             }
         }
 

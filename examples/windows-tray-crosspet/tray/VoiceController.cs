@@ -34,7 +34,7 @@ namespace HachiMicControl
 
     internal sealed class EngineInfo
     {
-        public bool Online, TempoSupported, Busy;
+        public bool Online, TempoSupported, Busy, ActivityReported;
         public List<VoiceOption> Voices = new List<VoiceOption>();
     }
 
@@ -129,7 +129,7 @@ namespace HachiMicControl
                     if (!process.ProcessName.StartsWith("python", StringComparison.OrdinalIgnoreCase)
                         || process.Handle == IntPtr.Zero || process.HasExited) return false;
                     string command = CommandLine(process).Replace('/', '\\');
-                    string script = Path.Combine(Config.Root, "agy_voice_hook.py");
+                    string script = Path.Combine(Config.HookRoot, "agy_voice_hook.py");
                     string pattern = @"^\s*(?:""[^""]+""|\S+)\s+(?:-[IBu]+\s+)*""?" + Regex.Escape(script) + @"""?\s+""?" +
                         (preview ? @"--preview""?\s*\z" : @"--speak-file""?\s+");
                     if (!Regex.IsMatch(command, pattern, RegexOptions.IgnoreCase) || process.HasExited) return false;
@@ -166,7 +166,7 @@ namespace HachiMicControl
                 string command = Convert.ToString(row["CommandLine"]).Replace('/', '\\');
                 if (command.Length == 0) throw new InvalidOperationException("无法核实 Python 进程身份");
                 if (!Regex.IsMatch(command, @"launcher\.py.*\bserve\b", RegexOptions.IgnoreCase)) continue;
-                if (!local || command.IndexOf(Config.Root + "\\", StringComparison.OrdinalIgnoreCase) >= 0
+                if (!local || command.IndexOf(Config.EngineRoot + "\\", StringComparison.OrdinalIgnoreCase) >= 0
                     || command.IndexOf(home.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) >= 0) return true;
             }
             return false;
@@ -253,7 +253,7 @@ namespace HachiMicControl
             var info = QueryEngineInfo(status.Port);
             lock (gate)
             {
-                if (!info.Online || info.Busy) { MarkActivity(); return; }
+                if (!info.Online || !info.ActivityReported || info.Busy) { MarkActivity(); return; }
                 if (!autoStartedEngine || busy.Length != 0 || DateTime.UtcNow - lastActivityUtc < idleTimeout) return;
                 var final = ReadStatus(false);
                 if (!final.ConfigValid || final.Home != status.Home || final.Port != status.Port ||
@@ -289,7 +289,11 @@ namespace HachiMicControl
                     var data = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(reader.ReadToEnd());
                     var info = new EngineInfo { TempoSupported = (bool)data["tempo"] };
                     object active;
-                    info.Busy = data.TryGetValue("busy", out active) && Convert.ToBoolean(active);
+                    if (data.TryGetValue("busy", out active) && active is bool)
+                    {
+                        info.ActivityReported = true;
+                        info.Busy = (bool)active;
+                    }
                     foreach (Dictionary<string, object> item in (System.Collections.IEnumerable)data["voices"])
                     {
                         string id = (string)item["id"];
@@ -335,9 +339,9 @@ namespace HachiMicControl
                     RequestWake(false);
                     string python = FindPython(status.Home);
                     if (python.Length == 0) return "未找到 pythonw.exe，请检查语音引擎安装目录";
-                    string script = Path.Combine(Config.Root, "agy_voice_hook.py");
+                    string script = Path.Combine(Config.HookRoot, "agy_voice_hook.py");
                     var start = new ProcessStartInfo(python, "-I -B \"" + script + "\" --preview") {
-                        WorkingDirectory = Config.Root, CreateNoWindow = true, UseShellExecute = false
+                        WorkingDirectory = Config.HookRoot, CreateNoWindow = true, UseShellExecute = false
                     };
                     using (var process = Process.Start(start))
                         return process == null ? "启动试听失败" : "";
@@ -423,7 +427,7 @@ namespace HachiMicControl
             var info = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"),
                 "/d /c \"voice.cmd " + action + "\"")
             {
-                WorkingDirectory = Config.Root,
+                WorkingDirectory = Config.EngineRoot,
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden

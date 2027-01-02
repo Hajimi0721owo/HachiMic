@@ -34,6 +34,13 @@ python -I -m py_compile .\hooks\agy_voice_hook.py
 2. 首次运行托盘会自动生成 `local_api.token`（位于 `voice_home` 下）。将 `crosspet-plugin/plugin.template.js` 复制为本机插件副本，把 `__LOCAL_API_TOKEN__` 替换为实际令牌后再用 `sync-plugin.ps1` 同步到 CrossPet 插件目录。
 3. **隐私与安全**：切勿提交或上传任何真实 `local_api.token`、已配对的 `plugin.js`、`.voice` 文件、原始参考录音、个人日志或包含用户名的本机绝对路径。
 
+## 契约与目录约定
+
+- **目录解耦**：可通过 `HACHIMIC_DIR` 指定含 `voice.cmd` 的仓库根目录，通过可选 `HACHIMIC_HOOK_DIR` 指定钩子/配置目录；未显式设置时自动识别示例布局 `examples/windows-tray-crosspet/hooks/` 与仓库根目录。
+- **外部数据目录**：`voice_home` 必须位于源码仓库之外（留空时默认使用 `%LOCALAPPDATA%\HachiMic`）；若指向仓库内部，托盘和钩子均会拒绝写入。
+- **空闲自动停服**：只有当 `/api/status` 显式返回布尔字段 `busy` 且为 `false` 时（例如配合 PR #14），托盘才允许空闲自动回收服务；字段缺失时不会冒险停服。
+- **多语种路由**：非中文语种请求会校验后端 `studio.renders.SUPPORTED_LANGUAGES` 是否支持对应语种；未支持时显式跳过并记录日志，不会静默按中文合成。
+
 ## 实测环境
 
 - Windows 11 x64、.NET Framework 4.8、Python 3.12、NVIDIA RTX 3060 Laptop GPU (6 GB)，`cuda-06` 配置。
