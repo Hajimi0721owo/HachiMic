@@ -85,6 +85,7 @@ export async function mount() {
 
   function sample(button, text) {
     player.audio.pause()
+    if (text === undefined) return preview.playVoice(button, session.selected, +speed.value)
     preview.play(button, session.selected.id, text, { speed: +speed.value })
   }
 

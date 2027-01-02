@@ -223,7 +223,13 @@ export class Preview {
     }
   }
 
-  async play(button, id, text, { transcript, finished, update, speed = 1 } = {}) {
+  playVoice(button, voice, speed = 1, audition = voice.audition) {
+    if (voice.preset) return this.play(button, voice.id, session.info.greeting, { speed })
+    const { language, scene, text } = audition
+    return this.play(button, voice.id, text, { speed, language, scene })
+  }
+
+  async play(button, id, text, { transcript, finished, update, speed = 1, language, scene, seed = 13 } = {}) {
     const wasPlaying = this.button === button
     if (wasPlaying && this.waitForClick) return this.startPlayer(this.ticket)
     this.stop()
@@ -249,15 +255,16 @@ export class Preview {
             if (state === 'finished') finished?.()
           }
         })
-        await this.stream.speak(text, id, { preview: true, seed: 13 })
+        await this.stream.speak(text, id, { preview: true, seed, language })
         return
       }
       const cached = this.last?.id === id && this.last.text === text && this.last.speed === speed
+        && this.last.language === language && this.last.scene === scene && this.last.seed === seed
       let data = cached && !transcript ? this.last.data : null
       if (!data) {
         this.render = new Render()
         const record = await this.render.run(
-          { voice: id, text, transcript, speed, temporary: true, seed: 13 },
+          { voice: id, text, transcript, speed, temporary: true, seed, language },
           (state, seconds) => { if (ticket === this.ticket) update?.(state, seconds) },
         )
         if (ticket !== this.ticket) return
@@ -265,7 +272,7 @@ export class Preview {
         data = await requestSound(record.id)
       }
       if (ticket !== this.ticket) return
-      if (!transcript) this.last = { id, text, speed, data }
+      if (!transcript) this.last = { id, text, speed, language, scene, seed, data }
       this.url = URL.createObjectURL(data)
       this.player = new Audio(this.url)
       this.player.onended = () => {

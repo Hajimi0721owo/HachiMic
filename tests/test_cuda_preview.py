@@ -3,7 +3,7 @@ import os
 import threading
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import numpy as np
 
@@ -30,9 +30,9 @@ class PreviewChecks(TestCase):
         self.partial = b"\x00\x08" * (RATE // 5)
         self.worker.engine = Mock()
         self.worker.engine.preview.available = True
-        self.worker.engine.stream.side_effect = lambda *_: (data for data in [self.original])
+        self.worker.engine.stream.side_effect = lambda *_, language: (data for data in [self.original])
 
-        def preview(text, voice, seed, cancel, emit):
+        def preview(text, voice, seed, cancel, emit, *, language):
             emit(self.partial)
             return self.original, True
 
@@ -115,7 +115,7 @@ class PreviewChecks(TestCase):
     def test_cancelled_job_cannot_publish_a_chunk(self):
         job = self.submit()
 
-        def interrupt(text, voice, seed, cancel, emit):
+        def interrupt(text, voice, seed, cancel, emit, *, language):
             cancel.set()
             emit(self.partial)
 
@@ -152,6 +152,34 @@ class PreviewChecks(TestCase):
             cpu = engine.create_speech("folder", "cpu")
             self.assertEqual((cpu.cuda_graph, cpu.main_graph, cpu.preview), ("off", "off", None))
 
+    def test_short_japanese_reference_starts_before_completion(self):
+        model = self.worker.engine
+        model.main_graph = model.cuda_graph = "active"
+        model._prompt = [SimpleNamespace(ref_code=np.zeros((44, 16)))]
+        register = model.model.model.talker.register_forward_hook
+        preview = cuda_preview.Preview(model)
+        model.torch.inference_mode.return_value = MagicMock()
+        preview.short_window = Mock()
+        output = []
+        frame = b"\x00\x10" * cuda_preview.Window.samples
+        preview.short_window.decode.side_effect = lambda codes, n: frame * n
+
+        def stream(*_, language):
+            self.assertEqual(language, "Japanese")
+            callback = register.call_args.args[0]
+            for _ in range(18):
+                callback(None, (), SimpleNamespace(hidden_states=(object(),)))
+            self.assertEqual(output, [frame * 12, frame * 2, frame * 4])
+            yield frame * 23
+
+        model.stream.side_effect = stream
+        result = preview.stream("おかえり。", None, 13, None, output.append, language="Japanese")
+        self.assertEqual(result, (frame * 23, True))
+        self.assertEqual(b"".join(output), frame * 23)
+        self.assertIsNone(preview.window)
+        preview.short_window.codes.zero_.assert_called_once()
+        register.return_value.remove.assert_called_once()
+
     def test_decoder_failure_keeps_the_full_tail_and_removes_hook(self):
         model = self.worker.engine
         model.main_graph = model.cuda_graph = "active"
@@ -160,7 +188,7 @@ class PreviewChecks(TestCase):
         prefix = b"\x00\x08" * (12 * cuda_preview.Window.samples)
         complete = b"\x00\x10" * (24 * cuda_preview.Window.samples)
 
-        def stream(*_):
+        def stream(*_, language):
             callback = register.call_args.args[0]
             for _ in range(16):
                 callback(None, (), SimpleNamespace(hidden_states=(object(),)))

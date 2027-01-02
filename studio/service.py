@@ -4,6 +4,7 @@ import shutil
 
 from . import audio, models
 from .archive import Archive
+from .auditions import SCRIPTS
 from .bridge import Bridge
 from .engine import Recognition
 from .library import Library, require_consent
@@ -53,9 +54,10 @@ class Studio:
                     cuda_preview=self.cuda_preview(),
                     delivery="segment" if WINDOWS else "stream",
                     render_timeout=900 if WINDOWS else 300,
+                    busy=bool(self.renders.warming or self.renders.pending.unfinished_tasks),
                     loaded=self.renders.engine is not None, asr=bool(self.recognition.folder),
                     tempo=bool(shutil.which("ffmpeg")), greeting=GREETING, phrase=PHRASE,
-                    voices=self.library.listing(), preset_source=self.preset_source)
+                    voices=self.library.listing(), audition_scripts=SCRIPTS, preset_source=self.preset_source)
 
     def sound(self, key):
         try:
@@ -115,6 +117,11 @@ class Studio:
             return dict(id=key, transcript=heard)
         if route == "save":
             return self.library.save(data)
+        if route == "edit-voice":
+            return self.library.edit(data["id"], data["name"], data["previous"],
+                                     audition=data["audition"], previous_audition=data["previous_audition"])
+        if route == "rename":
+            return self.library.rename(data["id"], data["name"], data.get("previous"))
         if route == "remove":
             self.renders.remove_voice(data["id"])
             return {}

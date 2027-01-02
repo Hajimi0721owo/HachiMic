@@ -106,7 +106,7 @@ class TorchSpeech:
             raise StudioError("推理内存不足。请关闭其他占用内存的应用，或改选 0.6B 后重试。") from error
         raise StudioError("本地推理失败，请检查设备、驱动与所选运行环境。") from error
 
-    def stream(self, text, profile, seed, cancel=None):
+    def stream(self, text, profile, seed, cancel=None, language="Chinese"):
         def check_cancelled(*_):
             if cancel is not None and cancel.is_set():
                 raise InterruptedError
@@ -133,7 +133,7 @@ class TorchSpeech:
                 self.torch.manual_seed(seed)
                 np.random.seed(seed)
                 return self.model.generate_voice_clone(
-                    text=text, language="Chinese", voice_clone_prompt=self._prompt,
+                    text=text, language=language, voice_clone_prompt=self._prompt,
                     max_new_tokens=min(768, 54 + len(text) * 8),
                 )
 

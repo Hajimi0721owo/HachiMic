@@ -15,6 +15,30 @@ from .reading import Reader
 from .settings import HOME, RATE, StudioError
 
 
+SUPPORTED_LANGUAGES = {
+    "chinese": "Chinese",
+    "english": "English",
+    "japanese": "Japanese",
+    "korean": "Korean",
+    "german": "German",
+    "french": "French",
+    "russian": "Russian",
+    "portuguese": "Portuguese",
+    "spanish": "Spanish",
+    "italian": "Italian",
+}
+
+
+def normalize_language(value):
+    if value is None:
+        return "Chinese"
+    if isinstance(value, str):
+        language = SUPPORTED_LANGUAGES.get(value.strip().lower())
+        if language:
+            return language
+    raise StudioError("不支持的朗读语言。")
+
+
 @dataclass
 class Job:
     voice: str
@@ -36,6 +60,7 @@ class Job:
     preview_audio: bytearray | None = None
     reader: Reader | None = field(default=None, repr=False)
     cold: bool = False
+    language: str = "Chinese"
 
     def append(self, buffer, chunk):
         if self.reader is None:
@@ -134,6 +159,7 @@ class Renders:
     def submit(self, body, *, reader=None):
         if not self.folder:
             raise StudioError("请先安装声音合成模型。")
+        language = normalize_language(body.get("language"))
         key = body["voice"]
         speed = round(float(body.get("speed", 1)), 2)
         seed = int(body.get("seed", secrets.randbelow(2**31)))
@@ -146,7 +172,7 @@ class Renders:
         text = validate_text(body["text"], 300)
         if reader is not None and (not transient or speed != 1 or "batch" in body):
             raise StudioError("朗读仅支持原速临时任务。")
-        job = Job(key, text, speed, seed, transcript, transient, reader=reader)
+        job = Job(key, text, speed, seed, transcript, transient, reader=reader, language=language)
         if (self.device == "cuda" and body.get("stream_preview") is True
                 and body.get("temporary") is True and speed == 1 and not key.startswith("draft-")
                 and "batch" not in body):
@@ -282,7 +308,7 @@ class Renders:
 
         preview = getattr(self.engine, "preview", None)
         if job.preview_audio is not None and preview and preview.available:
-            complete, streamed = preview.stream(text, voice, seed, job.cancel, emit)
+            complete, streamed = preview.stream(text, voice, seed, job.cancel, emit, language=job.language)
             job.check()
             original = audio.trim_start(complete)
             if not original or len(job.audio) + len(original) > RATE * 2 * 120:
@@ -291,7 +317,7 @@ class Renders:
             if streamed:
                 timing["delivery"] = "stream"
         else:
-            stream = self.engine.stream(text, voice, seed, job.cancel)
+            stream = self.engine.stream(text, voice, seed, job.cancel, language=job.language)
             try:
                 for chunk in stream:
                     emit(chunk)

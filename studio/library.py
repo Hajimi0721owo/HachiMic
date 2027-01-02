@@ -1,4 +1,4 @@
-"""Saved voices live in single private files. Preview drafts never touch disk."""
+"""Reference records stay separate from display and audition metadata. Drafts stay in memory."""
 import base64
 import json
 import re
@@ -7,7 +7,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from . import audio
+from . import audio, auditions
 from .settings import HOME, StudioError, private_dir, save_json
 
 
@@ -35,6 +35,22 @@ def validate_text(value, limit=200):
     return value.strip()
 
 
+def validate_name(value):
+    name = value.strip() if isinstance(value, str) else ""
+    if not name.isprintable() or not 1 <= len(name) <= 24:
+        raise StudioError("请使用 1 到 24 个字符的音色名称。")
+    return name
+
+
+def validate_audition(value):
+    if not isinstance(value, dict) or value.get("language") not in ("Chinese", "Japanese"):
+        raise StudioError("请选择中文或日语试听。")
+    scene = value.get("scene")
+    if not isinstance(scene, str) or scene not in auditions.SCRIPTS["Chinese"]:
+        raise StudioError("请选择试听场景。")
+    return dict(language=value["language"], scene=scene, text=validate_text(value.get("text"), 300))
+
+
 def require_consent(body):
     if body.get("consent") is not True:
         raise StudioError("请确认这是本人声音或已获得明确授权。")
@@ -44,6 +60,7 @@ class Library:
     def __init__(self, preset):
         self.root = private_dir(HOME / "voices")
         self.items = {}
+        self.auditions = {}
         self.drafts = {}
         self.lock = threading.RLock()
         self.builtin = None
@@ -59,12 +76,34 @@ class Library:
         for path in sorted(self.root.glob("*.voice"), key=lambda file: file.stat().st_mtime):
             if path.is_symlink() or not re.fullmatch("[a-f0-9]{32}", path.stem):
                 continue
-            self.items[path.stem] = json.loads(path.read_text(encoding="utf-8"))["name"]
+            record = json.loads(path.read_text(encoding="utf-8"))
+            name = record["name"]
+            audition = auditions.initial(record["text"])
+            # Keep the original record, including its name and library order, intact.
+            alias = path.with_suffix(".name.json")
+            if alias.is_file() and not alias.is_symlink():
+                try:
+                    saved = json.loads(alias.read_text(encoding="utf-8"))
+                    # Older files held only a string. Keep name and audition in one atomic edit.
+                    if isinstance(saved, dict):
+                        name = validate_name(saved.get("name"))
+                        audition = validate_audition(saved.get("audition"))
+                    else:
+                        name = validate_name(saved)
+                except (OSError, ValueError, StudioError):
+                    pass  # A damaged display label must not hide a working voice.
+            self.items[path.stem] = name
+            self.auditions[path.stem] = audition
 
     def listing(self):
         with self.lock:
-            return [dict(id=key, name=name, preset=key == "kimi")
-                    for key, name in self.items.items()]
+            voices = []
+            for key, name in self.items.items():
+                item = dict(id=key, name=name, preset=key == "kimi")
+                if key != "kimi":
+                    item.update(audition=self.auditions[key].copy())
+                voices.append(item)
+            return voices
 
     def get(self, key, transcript=None):
         with self.lock:
@@ -77,7 +116,7 @@ class Library:
                 return self.builtin
             file = self.root / (key + ".voice")
             data = json.loads(file.read_text(encoding="utf-8"))
-            return Profile(key, data["name"], data["text"], base64.b64decode(data["pcm"]))
+            return Profile(key, self.items[key], data["text"], base64.b64decode(data["pcm"]))
 
     def _draft(self, key):
         draft = self.drafts.get(key)
@@ -107,22 +146,49 @@ class Library:
     def save(self, body):
         require_consent(body)
         key = body["id"]
-        name = body["name"].strip()
-        if not name.isprintable() or not 1 <= len(name) <= 24:
-            raise StudioError("请使用 1 到 24 个字符的音色名称。")
+        name = validate_name(body.get("name"))
         with self.lock:
             draft = self._draft(key)
             if not draft.previewed or draft.previewed != validate_text(body["transcript"]):
                 raise StudioError("请先用最新的录音文字完成合成试听。")
-            if name.casefold() in {item.casefold() for item in self.items.values()}:
-                raise StudioError("这个名称已经用过了。")
+            self._check_unique(name)
             new_key = secrets.token_hex(16)
             record = dict(version=1, name=name, text=draft.previewed, consent_at=int(time.time()),
                           pcm=base64.b64encode(draft.pcm).decode("ascii"))
             save_json(self.root / (new_key + ".voice"), record)
             self.items[new_key] = name
+            self.auditions[new_key] = auditions.initial(draft.previewed)
             del self.drafts[key]
             return {"id": new_key}
+
+    def _check_unique(self, name, exclude=None):
+        if any(k != exclude and label.casefold() == name.casefold() for k, label in self.items.items()):
+            raise StudioError("这个名称已经用过了。")
+
+    def rename(self, key, value, previous=None):
+        result = self.edit(key, value, previous)
+        return {"id": key, "name": result["name"]}
+
+    def edit(self, key, value, previous=None, *, audition=None, previous_audition=None):
+        name = validate_name(value)
+        with self.lock:
+            if not isinstance(key, str) or key == "kimi" or key not in self.items:
+                raise StudioError("只能编辑已保存的自建音色。")
+            if previous is not None and previous != self.items[key]:
+                raise StudioError("音色名称已更新，请刷新页面后再编辑。")
+            current = self.auditions[key]
+            if previous_audition is not None and previous_audition != current:
+                raise StudioError("试听设置已更新，请刷新页面后再编辑。")
+            updated = current if audition is None else validate_audition(audition)
+            if name != self.items[key] or updated != current:
+                self._check_unique(name, exclude=key)
+                path = self.root / (key + ".voice")
+                if not path.is_file() or path.is_symlink():
+                    raise StudioError("音色文件不存在，请刷新音色库。")
+                save_json(path.with_suffix(".name.json"), dict(name=name, audition=updated))
+                self.items[key] = name
+                self.auditions[key] = updated
+            return {"id": key, "name": name, "audition": updated.copy()}
 
     def remove(self, key):
         with self.lock:
@@ -133,3 +199,5 @@ class Library:
                 raise StudioError("无法删除此音色。")
             (self.root / (key + ".voice")).unlink()
             del self.items[key]
+            del self.auditions[key]
+            (self.root / (key + ".name.json")).unlink(missing_ok=True)
