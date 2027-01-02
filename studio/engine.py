@@ -43,14 +43,14 @@ class Speech:
         self.current = None
         self.mx.clear_cache()
 
-    def stream(self, text, profile, seed, cancel=None):
+    def stream(self, text, profile, seed, cancel=None, language="Chinese"):
         # The upstream ICL cache has no eviction policy. Never share it across voices.
         if self.current != profile.key:
             self.forget()
             self.current = profile.key
         self.mx.random.seed(seed)
         chunks = self.model.generate(
-            text=text, lang_code="chinese", ref_audio=self.mx.array(audio.samples(profile.pcm)),
+            text=text, lang_code=language.lower(), ref_audio=self.mx.array(audio.samples(profile.pcm)),
             ref_text=profile.text, stream=True, streaming_interval=0.16,
             max_tokens=min(800, 54 + len(text) * 8), verbose=False
         )

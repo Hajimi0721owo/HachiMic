@@ -1,5 +1,6 @@
 """24 kHz mono PCM16 is the single interchange format in the studio."""
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -133,7 +134,9 @@ def tempo(pcm, speed):
     fmt = ["-f", "s16le", "-ar", str(RATE), "-ac", "1"]
     command = [binary, "-v", "error", *fmt, "-i", "pipe:0",
                "-af", f"atempo={speed}", *fmt, "pipe:1"]
-    return subprocess.run(command, input=pcm, capture_output=True, check=True, timeout=30).stdout
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    return subprocess.run(command, input=pcm, capture_output=True, check=True,
+                          timeout=30, creationflags=flags).stdout
 
 
 def quality(pcm, text, heard=None):

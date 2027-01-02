@@ -38,10 +38,16 @@ class Window:
         return audio.encode(x)
 
 
+class ShortWindow(Window):
+    # A 3 s reference has ~37 frames. Use real context, never pad or repeat the speaker.
+    frames = 48
+
+
 class Preview:
     def __init__(self, engine):
         self.engine = engine
         self.window = None
+        self.short_window = None
         self.disabled = False
 
     @property
@@ -49,14 +55,14 @@ class Preview:
         return (not self.disabled and self.engine.main_graph != "fallback"
                 and self.engine.cuda_graph in ("pending", "active"))
 
-    def stream(self, text, voice, seed, cancel, emit):
+    def stream(self, text, voice, seed, cancel, emit, language="Chinese"):
         engine = self.engine
         model = engine.model.model
         torch = engine.torch
         codes = []
         sent = 0
         next_frame = 12
-        # Initial small chunks, then up to 16 new frames with 74 context frames.
+        # Initial small chunks, then up to 16 new frames with at least 32 context frames.
         sizes = iter((2, 4, 6, 10, 14))
         stopped = False
 
@@ -79,17 +85,28 @@ class Preview:
                 if n < next_frame:
                     return
                 ref = engine._prompt[0].ref_code
-                if ref is None or n + ref.shape[0] < Window.frames:
-                    if n >= 32:
-                        stopped = True
+                if ref is None or ref.shape[0] < 36:
+                    stopped = True
                     return
-                if self.window is None:
-                    self.window = Window(torch, model.speech_tokenizer.model.decoder)
-                batch = torch.cat([ref[-Window.frames:], *codes[-Window.frames:]], dim=0)
-                chunk = self.window.decode(batch, n - sent)
+                # References too short to reach the regular window by step 32 used to
+                # fall back to a full render. Only the transient preview uses this graph.
+                short = ref.shape[0] + 32 < Window.frames
+                size = ShortWindow.frames if short else Window.frames
+                if n + ref.shape[0] < size:
+                    return
+                if short:
+                    if self.short_window is None:
+                        self.short_window = ShortWindow(torch, model.speech_tokenizer.model.decoder)
+                    window = self.short_window
+                else:
+                    if self.window is None:
+                        self.window = Window(torch, model.speech_tokenizer.model.decoder)
+                    window = self.window
+                batch = torch.cat([ref[-size:], *codes[-size:]], dim=0)
+                chunk = window.decode(batch, n - sent)
             except (ValueError, RuntimeError, TypeError, AttributeError, IndexError, OSError, MemoryError):
                 self.disabled = True
-                self.window = None
+                self.window = self.short_window = None
                 logging.warning("Preview unavailable, using complete waveform")
                 return
             emit(chunk)
@@ -98,7 +115,7 @@ class Preview:
 
         hook = model.talker.register_forward_hook(after_step)
         try:
-            complete = b"".join(engine.stream(text, voice, seed, cancel))
+            complete = b"".join(engine.stream(text, voice, seed, cancel, language=language))
             offset = sent * Window.samples * 2
             if offset > len(complete):
                 raise StudioError("试听合成长度不一致，请关闭流式预览后重试。")
@@ -107,7 +124,8 @@ class Preview:
             return complete, bool(sent)
         finally:
             hook.remove()
-            if self.window is not None:
-                with torch.inference_mode():
-                    self.window.codes.zero_()
-                    self.window.wave.zero_()
+            for window in (self.window, self.short_window):
+                if window is not None:
+                    with torch.inference_mode():
+                        window.codes.zero_()
+                        window.wave.zero_()

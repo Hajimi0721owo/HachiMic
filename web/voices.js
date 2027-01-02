@@ -1,9 +1,13 @@
 import { $, $$, api, avatar, confirmDelete, dialog, escape, formatTime, icon, notify, session } from './ui.js'
 import { asWav, Capture, decode, durationCheck, Preview, unlock } from './audio.js'
-import { previewOption } from './preview.js'
+import { previewOption, streaming } from './preview.js'
 
 const audition = new Preview()
 window.addEventListener('pagehide', () => audition.stop())
+
+function describe(voice) {
+  return (voice.audition.language === 'Japanese' ? '日语' : '中文') + ' · ' + voice.audition.scene
+}
 
 function showLibrary() {
   const { voices, tts } = session.info
@@ -16,6 +20,12 @@ function showLibrary() {
             ${avatar(voice)}
             <span class="audition-icon">${icon(tts ? 'player-play' : 'settings', 18)}</span>
           </button>
+          ${voice.preset ? '' : `<span class="audition-detail" title="${escape(voice.audition.text)}">${escape(describe(voice))}</span>
+          <button class="edit-voice" aria-label="编辑音色：${escape(voice.name)}">
+            <svg class="icon" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">
+              <path d="M4 16.5 16.5 4a2.5 2.5 0 0 1 3.5 3.5L7.5 20H4zM14 6.5l3.5 3.5"/>
+            </svg>编辑
+          </button>`}
           <div class="library-actions">
             <div class="voice-name"><h2 title="${escape(voice.name)}">${escape(voice.name)}</h2>
               ${voice.preset ? '' : '<span>自建</span>'}
@@ -50,13 +60,17 @@ function showLibrary() {
       location.assign('/')
     }
     const preview = $('.sample-image', card)
-    if (tts) preview.onclick = () => audition.play(preview, voice.id, session.info.greeting)
+    if (tts) preview.onclick = () => audition.playVoice(preview, voice)
     else {
       preview.title = '安装配音模型后可试听'
       preview.setAttribute('aria-label', preview.title)
       preview.onclick = () => location.assign('/setup')
     }
     if (voice.preset) return
+    $('.edit-voice', card).onclick = () => {
+      audition.stop()
+      editVoice(voice, card)
+    }
     $('.delete', card).onclick = () => {
       audition.stop()
       confirmDelete('删除「' + escape(voice.name) + '」？',
@@ -69,6 +83,131 @@ function showLibrary() {
         })
     }
   })
+}
+
+function editVoice(voice, card) {
+  const scripts = session.info.audition_scripts
+  const modal = dialog('编辑音色', `
+    <form id="rename-voice">
+      <div class="name-label">
+        <label for="display-name">显示名称</label>
+        <span class="muted" id="name-count"></span>
+      </div>
+      <input id="display-name" autocomplete="off" aria-describedby="name-error" autofocus>
+      <div class="audition-fields">
+        <label>试听语言
+          <select id="preview-language">
+            <option value="Chinese">中文</option><option value="Japanese">日语</option>
+          </select>
+        </label>
+        <label>场景 / 语气
+          <select id="preview-scene">${Object.keys(scripts.Chinese).map(key =>
+            `<option>${escape(key)}</option>`).join('')}</select>
+        </label>
+      </div>
+      <div class="name-label">
+        <label for="preview-text">试听台词</label>
+        <span class="muted" id="text-count"></span>
+      </div>
+      <textarea id="preview-text" rows="3" aria-describedby="name-error preview-note" spellcheck="false"></textarea>
+      <p id="preview-note" class="muted">切换语言或场景会带入示例，可自由改写。只保存当前这一句，原录音、转写和外部音色 ID 绑定保持不变。</p>
+      <p id="name-error" role="alert"></p>
+      <div class="actions end">
+        <button type="button" class="quiet" id="test-line" ${session.info.tts ? '' : 'hidden'}>
+          ${icon('volume', 17)}${streaming() ? '流式试听' : '试听这句'}</button>
+        <button type="button" class="light" id="cancel-name">取消</button>
+        <button type="submit" class="primary" id="save-name">保存</button>
+      </div>
+    </form>`, { className: 'edit-dialog', onClose: () => audition.stop() })
+  const form = $('#rename-voice', modal)
+  const input = $('#display-name', form)
+  const language = $('#preview-language', form)
+  const scene = $('#preview-scene', form)
+  const line = $('#preview-text', form)
+  const test = $('#test-line', form)
+  const save = $('#save-name', form)
+  const cancel = $('#cancel-name', form)
+  const close = $('#close-modal', modal)
+  const error = $('#name-error', form)
+  const dismiss = modal.onclick
+  const original = voice.audition
+  const drafts = new Map()
+  const draftKey = () => language.value + '/' + scene.value
+  const current = () => ({ language: language.value, scene: scene.value, text: line.value.trim() })
+  let saving = false
+  modal.onclick = event => { if (!saving) dismiss(event) }
+  const guard = event => { if (saving) event.preventDefault() }
+  modal.addEventListener('cancel', guard)
+  modal.addEventListener('close', () => modal.removeEventListener('cancel', guard), { once: true })
+  cancel.onclick = () => modal.close()
+  function validate() {
+    const name = input.value.trim()
+    const size = [...name].length
+    const { text } = current()
+    const count = [...text].length
+    $('#name-count', form).textContent = size + ' / 24'
+    $('#text-count', form).textContent = count + ' / 300'
+    const nameError = !size ? '请输入音色名称。' : size > 24 ? '名称不能超过 24 个字符。' : ''
+    const lineError = !/[\p{L}\p{N}]/u.test(text) ? '请输入试听台词。'
+      : count > 300 ? '台词不能超过 300 个字符。' : text.includes('<|') ? '请去掉特殊控制字符。' : ''
+    error.textContent = nameError || lineError
+    input.setAttribute('aria-invalid', String(Boolean(nameError)))
+    line.setAttribute('aria-invalid', String(Boolean(lineError)))
+    test.disabled = saving || Boolean(lineError)
+    const unchanged = name === voice.name && language.value === original.language
+      && scene.value === original.scene && text === original.text
+    save.disabled = saving || Boolean(error.textContent) || unchanged
+  }
+  function setScript() {
+    audition.stop()
+    line.lang = language.value === 'Japanese' ? 'ja' : 'zh-CN'
+    line.value = drafts.get(draftKey()) ?? scripts[language.value][scene.value]
+    validate()
+  }
+  input.value = voice.name
+  language.value = original.language
+  scene.value = original.scene
+  drafts.set(draftKey(), original.text)
+  input.oninput = validate
+  language.onchange = scene.onchange = setScript
+  line.oninput = () => {
+    audition.stop()
+    drafts.set(draftKey(), line.value)
+    validate()
+  }
+  setScript()
+  test.onclick = () => audition.playVoice(test, voice, 1, current())
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (save.disabled || saving) return
+    audition.stop()
+    saving = true
+    const controls = [input, line, language, scene, cancel, close, test, save]
+    controls.forEach(control => { control.disabled = true })
+    save.textContent = '保存中…'
+    try {
+      const result = await api('edit-voice', {
+        id: voice.id, name: input.value.trim(), previous: voice.name,
+        audition: current(), previous_audition: original,
+      })
+      voice.name = result.name
+      voice.audition = result.audition
+      const heading = $('.voice-name h2', card)
+      heading.textContent = heading.title = voice.name
+      $('.edit-voice', card).setAttribute('aria-label', '编辑音色：' + voice.name)
+      if (session.info.tts) $('.sample-image', card).setAttribute('aria-label', '试听' + voice.name)
+      $('.audition-detail', card).textContent = describe(voice)
+      $('.audition-detail', card).title = voice.audition.text
+      modal.close()
+      notify('音色与试听设置已保存')
+    } catch (err) {
+      saving = false
+      controls.forEach(control => { control.disabled = false })
+      save.textContent = '保存'
+      validate()
+      error.textContent = err.message
+    }
+  }
 }
 
 export function newVoice(importFile = false, complete) {

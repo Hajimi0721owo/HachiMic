@@ -11,11 +11,11 @@ export class SpeechStream {
     this.next = 0
   }
 
-  async speak(text, voice, { preview = false, seed } = {}) {
+  async speak(text, voice, { preview = false, seed, language } = {}) {
     this.context = unlock()
     this.change('loading', 0)
     try {
-      this.job = await api('render', { voice, text, temporary: true, seed, stream_preview: preview })
+      this.job = await api('render', { voice, text, temporary: true, seed, language, stream_preview: preview })
       if (this.done) return this.cancelJob()
       const reply = await fetch('/api/stream/' + this.job.id, {
         headers: { 'X-Voice-Studio': '1' }, signal: this.controller.signal,

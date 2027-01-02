@@ -67,7 +67,7 @@ export function voiceButton(voice) {
 }
 
 export function drawVoice({ change, play, stopPlayback, review }) {
-  const { tts, greeting } = session.info
+  const { tts } = session.info
   const current = session.selected
   $('#desk').classList.toggle('has-preview', Boolean(current && session.info.cuda_preview))
   if (!current) {
@@ -79,7 +79,7 @@ export function drawVoice({ change, play, stopPlayback, review }) {
       ${voiceButton(current)}</button>
       <button id="preview" class="tool" aria-label="试听音色" title="试听音色">
         <span class="audition-icon">${icon('volume', 17)}</span><span class="sample-label">试听</span></button>`
-    $('#preview').onclick = event => play(event.currentTarget, greeting)
+    $('#preview').onclick = event => play(event.currentTarget)
     $('#preview').hidden = !tts
   }
   const changeVoice = $('#switch-voice')

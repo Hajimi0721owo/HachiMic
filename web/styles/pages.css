@@ -2,7 +2,7 @@
 .library { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 26px; }
 .library:has(.library-card:only-child) { display: block; max-width: 440px; margin-inline: auto; }
 .collection .library { grid-template-columns: repeat(3, minmax(0,1fr)); }
-.library-card { border-radius: 22px; padding: 10px 10px 0; border: 1px solid var(--edge); box-shadow: var(--shade); }
+.library-card { position: relative; border-radius: 22px; padding: 10px 10px 0; border: 1px solid var(--edge); box-shadow: var(--shade); }
 .sample-image { position: relative; display: block; width: 100%; aspect-ratio: 1.86; border-radius: 15px; overflow: hidden; }
 .sample-image .avatar { width: 100%; height: 100%; border-radius: 0; transition: transform .38s; }
 .sample-image:hover .avatar { transform: scale(1.035); }
@@ -37,10 +37,70 @@
   border-radius: 50%;
   background: #ffffffa8;
 }
+.edit-voice {
+  position: absolute;
+  top: 21px;
+  right: 21px;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--slate);
+  background: #fffffff2;
+  border-radius: 18px;
+  box-shadow: 0 1px 4px #1718210d;
+}
+.edit-voice:hover { background: var(--paper); color: var(--deep); }
+.name-label { display: flex; align-items: center; justify-content: space-between; color: var(--ink); }
+.audition-detail {
+  position: absolute;
+  top: 21px;
+  left: 21px;
+  padding: 6px 11px;
+  background: #ffffffdf;
+  border-radius: 16px;
+  color: var(--slate);
+  font-size: 13px;
+  pointer-events: none;
+}
+.edit-dialog { width: min(490px, calc(100% - 28px)); }
+.audition-fields {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 14px;
+  margin: 16px 0 6px;
+  color: var(--ink);
+}
+.audition-fields label { min-width: 0; }
+#rename-voice :is(input, select, textarea) {
+  display: block;
+  width: 100%;
+  margin: 7px 0 10px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 16px;
+}
+#rename-voice select { background-color: var(--paper); }
+#preview-text { resize: vertical; line-height: 1.65; min-height: 90px; }
+#preview-note { line-height: 1.7; }
+#rename-voice :is(input, select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+#rename-voice [aria-invalid="true"] { border-color: #b93444; }
+#name-error:not(:empty) { margin-top: 8px; color: #af351e; font-size: 14px; }
+#rename-voice .actions { flex-wrap: wrap; }
+#rename-voice .actions button { min-width: 76px; }
+#rename-voice #test-line { margin-right: auto; color: var(--deep); padding-inline: 0; }
+@media (max-width: 380px) {
+  #rename-voice .actions { gap: 6px; }
+  #rename-voice .actions button { min-width: 58px; padding-inline: 10px; }
+}
+@media (pointer: coarse) { .edit-voice { min-height: 44px; border-radius: 22px; } }
 .library-actions, .voice-name { display: flex; align-items: center; gap: 8px; }
 .library-actions { padding: 12px 6px 12px 11px; }
 .library-actions h2 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.voice-name h2:only-child { white-space: normal; overflow-wrap: anywhere; }
+.voice-name h2 { white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
+.voice-name h2:not(:only-child) { font-size: 16px; }
 .voice-name, .create-card h2 { flex: 1; min-width: 0; }
 .voice-name span { flex-shrink: 0; padding: 2px 7px; font-size: 12px; color: var(--slate); background: var(--soft); border-radius: 6px; }
 .library-actions .quiet { color: var(--deep); }
