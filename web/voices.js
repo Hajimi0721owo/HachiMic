@@ -73,7 +73,7 @@ function showLibrary() {
     }
     $('.delete', card).onclick = () => {
       audition.stop()
-      confirmDelete('删除「' + voice.name + '」？',
+      confirmDelete('删除「' + escape(voice.name) + '」？',
         '这会删除参考录音和音色特征。已生成的配音、导出文件与原始导入文件仍会保留。', async () => {
           await api('remove', { id: voice.id })
           if (session.selected?.id === voice.id) localStorage.removeItem('voiceId')

@@ -35,7 +35,7 @@ class FastReaderTests(TestCase):
         self.engine = Mock(current=None)
         self.app.archive = self.worker.archive
         self.app.archive.read.side_effect = StudioError("not archived")
-        self.engine.stream.side_effect = lambda *_: (part for part in (BLOCK, BLOCK))
+        self.engine.stream.side_effect = lambda *_, **__: (part for part in (BLOCK, BLOCK))
         self.load = stack.enter_context(patch.object(renders, "create_speech", return_value=self.engine))
         self.rpc = stack.enter_context(patch.object(client, "request", side_effect=self.app.act))
         self.output = Mock(started=False)
@@ -135,7 +135,7 @@ class FastReaderTests(TestCase):
         job = self.offer()
         preview = b"\x00\x08" * (RATE // 6)
 
-        def generate(text, voice, seed, cancel, emit):
+        def generate(text, voice, seed, cancel, emit, *, language="Chinese"):
             emit(preview)
             self.assert_private(job)
             self.assertEqual(reader_stream.read_chunk(self.owner, job.id, 0)[0], preview)
@@ -172,7 +172,7 @@ class FastReaderTests(TestCase):
                 self.assertIsNone(self.worker.engine)
 
     def test_failed_synthesis_and_dictation_purge_without_poll(self):
-        def broken(*_):
+        def broken(*_, **__):
             yield BLOCK
             raise StudioError(TEXT)
 
