@@ -24,6 +24,27 @@ class TestMainReplay(TestCase):
         torch.cuda.get_device_capability.return_value = (8, 9)
         self.assertIsNone(fast.build(torch, sdk))
 
+    def test_build_accepts_1b7_on_sm120_and_limits_attention_graphs(self):
+        torch = Mock()
+        torch.cuda.get_device_capability.return_value = (12, 0)
+        cfg = SimpleNamespace(
+            _attn_implementation='sdpa',
+            sliding_window=None,
+            hidden_size=2048,
+            num_attention_heads=16,
+            num_key_value_heads=8,
+            head_dim=128,
+        )
+        core = SimpleNamespace(training=False, config=cfg, layers=[object()] * 28, forward=Mock())
+        sdk = SimpleNamespace(
+            voice_cuda_graph='pending',
+            model=SimpleNamespace(talker=SimpleNamespace(model=core)),
+        )
+        replay = fast.build(torch, sdk)
+        self.assertIsNotNone(replay)
+        self.assertEqual(replay.hidden_size, 2048)
+        self.assertEqual(replay.attention_limit, 32)
+
     def test_success_restores_the_sdk(self):
         adapter = self.adapter()
         def call():

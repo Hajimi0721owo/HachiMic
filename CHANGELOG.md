@@ -1,5 +1,9 @@
 # 变更记录
 
+## Unreleased
+
+- **Windows CUDA 1.7B / SM 12.0 最小改动加速**：`studio/cuda_predictor.py` 与 `studio/cuda_talker.py` 扩展支持 Qwen3-TTS 1.7B（`hidden_size=2048`，注意力图缓存上限收紧至 32）与 SM 12.0 白名单，不替换原有 SDPA / RMSNorm 算子并保留首帧与首步逐比特校验。已在 RTX 5060 Laptop 8 GB（SM 12.0）+ `cuda-17` 上实测通过（热机 4.61× 提速且同种子 WAV 逐比特一致）；0.6B 与其他 SM 架构组合尚未复测。
+
 ## v0.4.0 · Safari 对话与 Codex 实验朗读
 
 - **Safari 对话**改用完整 WAV。合成和播放时都能打断，自动播放受阻时可点消息旁的扬声器播放。其他浏览器沿用原有流式路径。
