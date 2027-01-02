@@ -2,10 +2,36 @@ import { api, wait, requestSound, notify, icon, session } from './ui.js'
 import { isSafari, streaming } from './preview.js'
 
 let context
+let player
+let playerPrimed = false
+let silentUrl
+
+function silentBlobUrl() {
+  if (!silentUrl) {
+    const raw = Uint8Array.from(atob('UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA'), c => c.charCodeAt(0))
+    silentUrl = URL.createObjectURL(new Blob([raw], { type: 'audio/wav' }))
+  }
+  return silentUrl
+}
+
 export function unlock() {
   context ||= new AudioContext()
   if (context.state === 'suspended') context.resume()
+  unlockPlayer()
   return context
+}
+
+export function unlockPlayer() {
+  player ||= new Audio()
+  if (!playerPrimed) {
+    playerPrimed = true
+    const url = silentBlobUrl()
+    player.src = url
+    player.play().then(() => {
+      if (player.src === url) player.pause()
+    }).catch(() => { playerPrimed = false })
+  }
+  return player
 }
 
 export async function decode(blob) {
@@ -99,8 +125,9 @@ export class Capture {
       }
       this.recorder.start()
       const start = performance.now()
-      const analyser = context.createAnalyser()
-      this.input = context.createMediaStreamSource(this.stream)
+      this.captureContext = new AudioContext()
+      const analyser = this.captureContext.createAnalyser()
+      this.input = this.captureContext.createMediaStreamSource(this.stream)
       this.input.connect(analyser)
       const frame = new Float32Array(analyser.fftSize)
       document.addEventListener('visibilitychange', this.release)
@@ -120,6 +147,9 @@ export class Capture {
   close() {
     clearInterval(this.timer)
     this.input?.disconnect()
+    this.input = null
+    this.captureContext?.close().catch(() => {})
+    this.captureContext = null
     this.stream?.getTracks().forEach(track => track.stop())
     document.removeEventListener('visibilitychange', this.release)
   }
